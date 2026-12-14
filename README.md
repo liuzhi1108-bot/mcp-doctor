@@ -57,6 +57,12 @@ Config: examples/bad-config.json
 Summary: PASS=1 WARN=3 FAIL=3 exit=1
 ```
 
+## Need help fixing a complex MCP / AI app issue?
+
+I take on fixed-scope debugging & deployment rescue for AI-built apps (Cursor / Lovable / Bolt / Replit) — failed deploys, Stripe/Auth bugs, stuck AI loops, and custom MCP work. Services and fixed prices are on my [CodeClinic card](https://github.com/liuzhi1108-bot/codeclinic-card).
+
+Contact: dageniupia@gmail.com · [github.com/liuzhi1108-bot](https://github.com/liuzhi1108-bot)
+
 ## License
 
 MIT
