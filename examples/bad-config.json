@@ -1,0 +1,1 @@
+{"mcpServers":{"broken-server":{"args":["./relative/server.py"],"command":"definitely-not-a-real-command-xyz","env":{"API_KEY":"YOUR_API_KEY","EMPTY_TOKEN":""}},"remote-server":{"url":"http://127.0.0.1:9/unreachable"}}}

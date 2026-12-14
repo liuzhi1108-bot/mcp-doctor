@@ -1,0 +1,62 @@
+# mcp-doctor
+
+A zero-dependency Python CLI that diagnoses broken [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server configurations for **Cursor**, **Claude Desktop**, and **Windsurf** in seconds.
+
+## Why?
+
+Most MCP setup failures come down to the same handful of silent traps:
+- GUI apps (`Cursor`, `Claude Desktop`) not inheriting your shell `$PATH` (`npx` / `uvx` not found)
+- Relative script paths breaking because GUI apps have no predictable working directory
+- Invalid JSON, trailing commas, or UTF-8 BOMs
+- Placeholder API keys left in `env`
+- `stdio` servers printing debug logs (`console.log` / `print`) to `stdout` and corrupting JSON-RPC framing
+
+`mcp-doctor` catches all of them locally with zero third-party dependencies.
+
+## Quick Start
+
+Requires Python 3.9+ (stdlib only):
+
+```bash
+git clone https://github.com/liuzhi1108-bot/mcp-doctor.git
+cd mcp-doctor
+pip install -e .
+
+# Auto-detect Cursor / Claude Desktop / Windsurf configs
+mcp-doctor
+
+# Check a specific config file
+mcp-doctor --config examples/bad-config.json
+
+# Run active stdio JSON-RPC initialize probe (5s timeout, catches stdout pollution)
+mcp-doctor --config examples/bad-config.json --probe
+
+# Machine-readable JSON output + hide home directory paths
+mcp-doctor --json --redact
+```
+
+## What It Checks
+
+1. **Config Discovery & JSON Hygiene** — detects invalid JSON, trailing commas, BOMs, and missing `mcpServers`.
+2. **Command Resolution** — verifies `stdio` binaries exist on `$PATH` and flags GUI `$PATH` traps with `which` fix hints.
+3. **Path & Script Validation** — flags relative paths and missing local entry scripts.
+4. **Env & Secret Hygiene** — flags empty values and placeholders (`YOUR_API_KEY`, `xxx`) while strictly masking real secret values in both terminal and `--json` output.
+5. **HTTP / SSE Endpoint Probe** — lightweight connectivity check (3s default timeout) for `url` / `serverUrl` servers.
+6. **Active `stdio` Handshake (`--probe`)** — sends a real MCP JSON-RPC `initialize` request, catches non-JSON `stdout` pollution, and cleanly terminates hung subprocesses on timeout.
+
+## Example Output
+
+```text
+Config: examples/bad-config.json
+[PASS] (json) -: JSON valid and mcpServers present
+[FAIL] (env) broken-server: env API_KEY looks like a placeholder (value masked: ***)
+[FAIL] (command) broken-server: command not found on PATH: definitely-not-a-real-command-xyz
+  hint: GUI apps often miss it on PATH: run `which definitely-not-a-real-command-xyz` in a terminal and use the absolute path it prints, or install it first
+[WARN] (args) broken-server: relative path argument risks failure in GUI apps: ./relative/server.py
+[FAIL] (http) remote-server: endpoint probe connection failed: ConnectionRefusedError
+Summary: PASS=1 WARN=3 FAIL=3 exit=1
+```
+
+## License
+
+MIT
