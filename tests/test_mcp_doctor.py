@@ -26,6 +26,11 @@ line = sys.stdin.readline()
 req = json.loads(line)
 print(json.dumps({"jsonrpc":"2.0","id":1,"result":{}}), flush=True)
 '''
+REJECTING_SERVER = '''import sys, json
+line = sys.stdin.readline()
+req = json.loads(line)
+print(json.dumps({"jsonrpc":"2.0","id":req.get("id",1),"error":{"code":-32602,"message":"bad params"}}), flush=True)
+'''
 HANGING_SERVER = '''import os, sys, time
 pidfile = sys.argv[1]
 with open(pidfile, "w") as fh:
@@ -104,6 +109,11 @@ class TestMcpDoctor(unittest.TestCase):
             s = write(t, "good.py", GOOD_SERVER)
             lvl, msg = probe_stdio(sys.executable, [str(s)])
             self.assertEqual(lvl, PASS)
+    def test_probe_rejected_initialize_fails(self):
+        with tempfile.TemporaryDirectory() as t:
+            s = write(t, "rejecting.py", REJECTING_SERVER)
+            lvl, msg = probe_stdio(sys.executable, [str(s)])
+            self.assertEqual(lvl, FAIL); self.assertIn("rejected", msg); self.assertIn("-32602", msg)
     def test_probe_flag_in_check_config_pollution(self):
         with tempfile.TemporaryDirectory() as t:
             s = write(t, "polluted.py", POLLUTED_SERVER)

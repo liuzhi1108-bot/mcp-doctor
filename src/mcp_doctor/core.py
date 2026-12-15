@@ -156,7 +156,11 @@ def probe_stdio(command, args, env=None, timeout=5):
         obj = json.loads(first)
     except Exception:
         return FAIL, "stdout pollution: first stdout line is not JSON (debug/print output on stdout)"
-    if isinstance(obj, dict) and obj.get("jsonrpc") == "2.0" and ("result" in obj or "error" in obj):
+    if isinstance(obj, dict) and obj.get("jsonrpc") == "2.0" and "error" in obj:
+        err = obj.get("error") if isinstance(obj.get("error"), dict) else {}
+        code = err.get("code")
+        return FAIL, f"stdio initialize rejected by server (JSON-RPC error{f' {code}' if code is not None else ''})"
+    if isinstance(obj, dict) and obj.get("jsonrpc") == "2.0" and "result" in obj:
         return PASS, "stdio initialize handshake returned valid JSON-RPC"
     return WARN, "first stdout line is JSON but not a JSON-RPC response"
 
