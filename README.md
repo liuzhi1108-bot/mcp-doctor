@@ -2,6 +2,8 @@
 
 A zero-dependency Python CLI that diagnoses broken [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server configurations for **Cursor**, **Claude Desktop**, and **Windsurf** in seconds.
 
+![mcp-doctor demo](assets/demo.gif)
+
 ## Why?
 
 Most MCP setup failures come down to the same handful of silent traps:
