@@ -45,6 +45,8 @@ mcp-doctor --json --redact
 4. **Env & Secret Hygiene** — flags empty values and placeholders (`YOUR_API_KEY`, `xxx`) while strictly masking real secret values in both terminal and `--json` output.
 5. **HTTP / SSE Endpoint Probe** — lightweight connectivity check (3s default timeout) for `url` / `serverUrl` servers.
 6. **Active `stdio` Handshake (`--probe`)** — sends a real MCP JSON-RPC `initialize` request, catches non-JSON `stdout` pollution, and cleanly terminates hung subprocesses on timeout.
+7. **`tools/list` Discovery (`--probe`, v0.2.0)** — after a successful `initialize` handshake, sends `notifications/initialized` and a `tools/list` request over the same `stdio` process. A server that returns `-32601` (method not implemented) or an empty tool list is passed gracefully, not crashed on.
+8. **Tool Name Silent-Drop Checks (`--probe`, v0.2.0)** — for every tool returned by `tools/list`: (a) charset — the name must match `^[a-zA-Z0-9_-]+$`, names containing dots/slashes/spaces are `FAIL`; (b) raw length — a name longer than 128 characters is `FAIL`; (c) client prefix budget — Claude Code exposes tools as `mcp__<server_name>__<tool_name>`, so if the raw name fits within 128 but the prefixed total exceeds 128, it is `WARN` (with the prefix + name = total breakdown), because Claude Code may silently drop that tool — shorten the server key in your config or the tool name.
 
 ## Example Output
 

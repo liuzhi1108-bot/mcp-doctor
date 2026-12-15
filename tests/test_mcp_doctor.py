@@ -1,7 +1,7 @@
 import json, os, sys, tempfile, unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from mcp_doctor.core import check_config, probe_stdio, probe_http, render_text, report_to_dict, FAIL, WARN, PASS
+from mcp_doctor.core import check_config, probe_stdio, probe_stdio_detailed, validate_tool_names, probe_http, render_text, report_to_dict, FAIL, WARN, PASS
 from mcp_doctor.cli import main
 
 def write(tmp, name, content, binary=False):
@@ -182,6 +182,73 @@ class TestMcpDoctor(unittest.TestCase):
             self.assertNotIn(secret, out)
             data = json.loads(out)
             self.assertIn("findings", data)
+
+def make_tools_server(tools=None, not_implemented=False):
+    tools_json = json.dumps(tools or [])
+    return f'''import sys, json
+TOOLS = json.loads({tools_json!r})
+NOT_IMPL = {not_implemented!r}
+for line in sys.stdin:
+    try:
+        req = json.loads(line)
+    except Exception:
+        continue
+    method = req.get("method")
+    if method == "initialize":
+        print(json.dumps({{"jsonrpc":"2.0","id":req.get("id",1),"result":{{"protocolVersion":"2024-11-05","capabilities":{{}}}}}}), flush=True)
+    elif method == "tools/list":
+        if NOT_IMPL:
+            print(json.dumps({{"jsonrpc":"2.0","id":req.get("id",2),"error":{{"code":-32601,"message":"Method not found"}}}}), flush=True)
+        else:
+            print(json.dumps({{"jsonrpc":"2.0","id":req.get("id",2),"result":{{"tools":[{{"name": n}} for n in TOOLS]}}}}), flush=True)
+'''
+
+class TestToolsListV02(unittest.TestCase):
+    def _probe_config(self, t, server_name, tools=None, not_implemented=False):
+        s = write(t, "tools_server.py", make_tools_server(tools, not_implemented))
+        p = write(t, "cfg.json", json.dumps({"mcpServers": {server_name: {"command": sys.executable, "args": [str(s)]}}}))
+        return check_config(p, probe=True)
+    def test_validate_legal_tool_passes(self):
+        out = validate_tool_names("srv", ["get_data", "search-2"])
+        self.assertTrue(out); self.assertTrue(all(l == PASS for l, _, _ in out))
+    def test_validate_illegal_characters_fail(self):
+        for bad in ["my.tool", "a/b", "has space"]:
+            out = validate_tool_names("srv", [bad])
+            self.assertEqual(out[0][0], FAIL, bad); self.assertIn("invalid characters", out[0][1]); self.assertTrue(out[0][2])
+    def test_validate_raw_over_128_fails(self):
+        out = validate_tool_names("srv", ["a" * 129])
+        self.assertEqual(out[0][0], FAIL); self.assertIn("exceeds 128", out[0][1])
+    def test_validate_prefix_only_over_128_warns(self):
+        # raw 120 <= 128, prefix mcp__myserver__ = 15, total 135 > 128
+        out = validate_tool_names("myserver", ["a" * 120])
+        self.assertEqual(out[0][0], WARN); self.assertIn("15", out[0][1]); self.assertIn("120", out[0][1]); self.assertIn("135", out[0][1]); self.assertIn("server key", out[0][2])
+    def test_probe_tools_legal_passes_via_config(self):
+        with tempfile.TemporaryDirectory() as t:
+            r = self._probe_config(t, "srv", ["get_data"])
+            self.assertIn(PASS, levels(r, "probe")); self.assertIn(PASS, levels(r, "tools")); self.assertEqual(r.exit_code, 0)
+    def test_probe_tools_illegal_char_fails_via_config(self):
+        with tempfile.TemporaryDirectory() as t:
+            r = self._probe_config(t, "srv", ["bad.name"])
+            self.assertIn(FAIL, levels(r, "tools")); self.assertEqual(r.exit_code, 1)
+    def test_probe_tools_raw_over_128_fails_via_config(self):
+        with tempfile.TemporaryDirectory() as t:
+            r = self._probe_config(t, "srv", ["b" * 129])
+            self.assertIn(FAIL, levels(r, "tools")); self.assertEqual(r.exit_code, 1)
+    def test_probe_tools_prefix_only_over_128_warns_via_config(self):
+        with tempfile.TemporaryDirectory() as t:
+            r = self._probe_config(t, "myserver", ["c" * 120])
+            self.assertIn(WARN, levels(r, "tools")); self.assertNotIn(FAIL, levels(r, "tools")); self.assertEqual(r.exit_code, 0)
+    def test_probe_tools_list_not_implemented_degrades(self):
+        with tempfile.TemporaryDirectory() as t:
+            s = write(t, "ni.py", make_tools_server([], not_implemented=True))
+            lvl, msg, tools = probe_stdio_detailed(sys.executable, [str(s)])
+            self.assertEqual(lvl, PASS); self.assertIn("-32601", msg); self.assertIsNone(tools)
+            r = self._probe_config(t, "srv", [], not_implemented=True)
+            self.assertIn(PASS, levels(r, "probe")); self.assertEqual(r.exit_code, 0)
+    def test_probe_tools_empty_list_degrades(self):
+        with tempfile.TemporaryDirectory() as t:
+            lvl, msg, tools = probe_stdio_detailed(sys.executable, [str(write(t, "e.py", make_tools_server([])))])
+            self.assertEqual(lvl, PASS); self.assertEqual(tools, [])
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,5 @@
 """mcp-doctor core checks. Stdlib only."""
-import json, os, re, shutil, ssl, subprocess, sys, urllib.request, urllib.error
+import json, os, re, select, shutil, ssl, subprocess, sys, urllib.request, urllib.error
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
@@ -22,6 +22,12 @@ def default_hint(check, message, suggestion=""):
         return "Replace the relative path with an absolute path (GUI apps have no fixed working directory)"
     if check == "env":
         return "Set a real value in the env block or your shell environment; never commit real secrets to the config file"
+    if check == "tools" and "prefix" in m:
+        return "Shorten the server key in your client config (the \"mcpServers\" key) or shorten the tool name, so mcp__<server_name>__<tool_name> stays within 128 characters"
+    if check == "tools" and ("character" in m or "invalid" in m):
+        return "Rename the tool to use only letters, digits, underscores and hyphens (^[a-zA-Z0-9_-]+$); remove dots, slashes and spaces"
+    if check == "tools":
+        return "Shorten the tool name to 128 characters or fewer so clients do not silently drop it"
     if check == "http":
         return "Start the server, then verify the URL, port and TLS settings; test the endpoint with curl before launching the client"
     if check == "json":
@@ -101,11 +107,83 @@ def probe_http(url, timeout=3):
     except Exception as e:
         return FAIL, f"connection failed: {e.__class__.__name__}"
 
-def probe_stdio(command, args, env=None, timeout=5):
-    """Start server, send initialize, inspect first stdout line. Returns (level, message)."""
+TOOL_NAME_RE = re.compile(r"^[a-zA-Z0-9_-]+$")
+TOOL_NAME_MAX = 128
+
+def validate_tool_names(server_name, tool_names):
+    """Check tool names for silent-drop risks. Returns [(level, message, hint)].
+
+    a) charset: name must match ^[a-zA-Z0-9_-]+$ else FAIL
+    b) raw length: len(name) > 128 else FAIL
+    c) client prefix budget: Claude Code exposes tools as
+       mcp__<server_name>__<tool_name>; if the raw name fits (<=128) but the
+       prefixed total exceeds 128, WARN (client may silently drop the tool).
+    """
+    out = []
+    prefix = f"mcp__{server_name}__"
+    for name in tool_names:
+        sname = "" if name is None else str(name)
+        if not TOOL_NAME_RE.match(sname):
+            out.append((FAIL,
+                        f"tool name {sname!r} contains invalid characters (must match ^[a-zA-Z0-9_-]+$; dots/slashes/spaces are not allowed)",
+                        "Rename the tool to use only letters, digits, underscores and hyphens (^[a-zA-Z0-9_-]+$); remove dots, slashes and spaces"))
+            continue
+        if len(sname) > TOOL_NAME_MAX:
+            out.append((FAIL,
+                        f"tool name length {len(sname)} exceeds 128 characters (raw length > 128): {sname!r}",
+                        "Shorten the tool name to 128 characters or fewer so clients do not silently drop it"))
+            continue
+        total = len(prefix) + len(sname)
+        if total > TOOL_NAME_MAX:
+            out.append((WARN,
+                        f"tool name with Claude Code client prefix exceeds 128 characters: prefix length {len(prefix)} ({prefix!r}) + tool name length {len(sname)} = total {total} > 128; Claude Code may silently drop this tool",
+                        "Shorten the server key in your client config (the \"mcpServers\" key) or shorten the tool name, so mcp__<server_name>__<tool_name> stays within 128 characters"))
+        else:
+            out.append((PASS, f"tool name OK: {sname} (prefixed length {total} <= 128)", ""))
+    return out
+
+def _kill_and_wait(proc):
+    """kill() + wait() and close pipes; True if process confirmed exited."""
+    try:
+        proc.kill()
+    except Exception:
+        pass
+    try:
+        proc.wait(timeout=5)
+    except Exception:
+        pass
+    for stream in (proc.stdin, proc.stdout, proc.stderr):
+        try:
+            if stream and not stream.closed:
+                stream.close()
+        except Exception:
+            pass
+    return proc.poll() is not None
+
+def _read_line(proc, timeout):
+    """Read one stdout line (binary pipe) within timeout via select.
+    Returns ('ok', line) | ('timeout', '') | ('eof', '')."""
+    try:
+        ready, _, _ = select.select([proc.stdout], [], [], timeout)
+    except Exception:
+        return "eof", ""
+    if not ready:
+        return "timeout", ""
+    try:
+        line = proc.stdout.readline()
+    except Exception:
+        return "eof", ""
+    if not line:
+        return "eof", ""
+    return "ok", line.decode("utf-8", errors="replace")
+
+def probe_stdio_detailed(command, args, env=None, timeout=5, server_name="server"):
+    """Initialize handshake, then notifications/initialized + tools/list on the
+    SAME stdio process. Returns (level, message, tool_names_or_None).
+    tools/list -32601 / empty / no response degrades gracefully (no crash)."""
     init = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize",
                        "params": {"protocolVersion": "2024-11-05", "capabilities": {},
-                                  "clientInfo": {"name": "mcp-doctor", "version": "0.1"}}})
+                                  "clientInfo": {"name": "mcp-doctor", "version": "0.2"}}})
     full_env = dict(os.environ)
     if env:
         full_env.update({k: str(v) for k, v in env.items()})
@@ -113,56 +191,79 @@ def probe_stdio(command, args, env=None, timeout=5):
     try:
         proc = subprocess.Popen([command] + list(args), stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                text=True, env=full_env)
+                                env=full_env)
         try:
-            out, _err = proc.communicate(input=init + "\n", timeout=timeout)
-        except subprocess.TimeoutExpired:
-            # Hard kill on timeout: kill() + wait() and close stdio pipes so
-            # no zombie / orphaned hanging server is left behind.
-            try:
-                proc.kill()
-            except Exception:
-                pass
-            try:
-                out, _err = proc.communicate(timeout=5)
-            except Exception:
-                out = ""
-                try:
-                    proc.wait(timeout=5)
-                except Exception:
-                    pass
-            for stream in (proc.stdin, proc.stdout, proc.stderr):
-                try:
-                    if stream and not stream.closed:
-                        stream.close()
-                except Exception:
-                    pass
-            if proc.poll() is None:
-                return FAIL, "probe timed out and process could not be confirmed exited"
-            return FAIL, f"probe timed out after {timeout}s with no usable response (process killed and exited)"
-        out = out or ""
+            proc.stdin.write((init + "\n").encode()); proc.stdin.flush()
+        except Exception:
+            pass
+        status, first = _read_line(proc, timeout)
+        if status == "timeout":
+            exited = _kill_and_wait(proc)
+            if not exited:
+                return FAIL, "probe timed out and process could not be confirmed exited", None
+            return FAIL, f"probe timed out after {timeout}s with no usable response (process killed and exited)", None
+        if status != "ok" or not first.strip():
+            _kill_and_wait(proc)
+            return WARN, "probe got no stdout response", None
+        first = first.strip()
+        try:
+            obj = json.loads(first)
+        except Exception:
+            _kill_and_wait(proc)
+            return FAIL, "stdout pollution: first stdout line is not JSON (debug/print output on stdout)", None
+        if isinstance(obj, dict) and obj.get("jsonrpc") == "2.0" and "error" in obj:
+            err = obj.get("error") if isinstance(obj.get("error"), dict) else {}
+            code = err.get("code")
+            _kill_and_wait(proc)
+            return FAIL, f"stdio initialize rejected by server (JSON-RPC error{f' {code}' if code is not None else ''})", None
+        if not (isinstance(obj, dict) and obj.get("jsonrpc") == "2.0" and "result" in obj):
+            _kill_and_wait(proc)
+            return WARN, "first stdout line is JSON but not a JSON-RPC response", None
+        base = "stdio initialize handshake returned valid JSON-RPC"
+        # Same process: initialized notification, then tools/list (id=2).
+        try:
+            notif = json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"})
+            req = json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
+            proc.stdin.write((notif + "\n" + req + "\n").encode()); proc.stdin.flush()
+        except Exception:
+            _kill_and_wait(proc)
+            return PASS, base + "; tools/list skipped (server closed stdin)", None
+        status, line = _read_line(proc, timeout)
+        if status != "ok":
+            # Server exited or did not answer tools/list: degrade gracefully.
+            _kill_and_wait(proc)
+            return PASS, base + "; tools/list unavailable (no response), skipped tool name checks", None
+        try:
+            tobj = json.loads(line.strip())
+        except Exception:
+            _kill_and_wait(proc)
+            return PASS, base + "; tools/list response was not JSON, skipped tool name checks", None
+        _kill_and_wait(proc)
+        if isinstance(tobj, dict) and "error" in tobj:
+            err = tobj.get("error") if isinstance(tobj.get("error"), dict) else {}
+            code = err.get("code")
+            if code == -32601:
+                return PASS, base + "; tools/list not implemented by server (-32601 Method not found), skipped tool name checks", None
+            return PASS, base + f"; tools/list returned JSON-RPC error {code}, skipped tool name checks", None
+        tools = []
+        if isinstance(tobj, dict) and isinstance(tobj.get("result"), dict):
+            raw_tools = tobj["result"].get("tools") or []
+            if isinstance(raw_tools, list):
+                for t in raw_tools:
+                    if isinstance(t, dict) and "name" in t:
+                        tools.append(str(t["name"]))
+        if not tools:
+            return PASS, base + "; tools/list returned an empty tool list, no tool name checks needed", []
+        return PASS, base + f"; tools/list returned {len(tools)} tool(s)", tools
     except Exception as e:
         if proc is not None and proc.poll() is None:
-            try:
-                proc.kill(); proc.wait(timeout=5)
-            except Exception:
-                pass
-        return FAIL, f"probe launch failed: {e.__class__.__name__}"
-    lines = [ln for ln in out.splitlines() if ln.strip()]
-    if not lines:
-        return WARN, "probe got no stdout response"
-    first = lines[0].strip()
-    try:
-        obj = json.loads(first)
-    except Exception:
-        return FAIL, "stdout pollution: first stdout line is not JSON (debug/print output on stdout)"
-    if isinstance(obj, dict) and obj.get("jsonrpc") == "2.0" and "error" in obj:
-        err = obj.get("error") if isinstance(obj.get("error"), dict) else {}
-        code = err.get("code")
-        return FAIL, f"stdio initialize rejected by server (JSON-RPC error{f' {code}' if code is not None else ''})"
-    if isinstance(obj, dict) and obj.get("jsonrpc") == "2.0" and "result" in obj:
-        return PASS, "stdio initialize handshake returned valid JSON-RPC"
-    return WARN, "first stdout line is JSON but not a JSON-RPC response"
+            _kill_and_wait(proc)
+        return FAIL, f"probe launch failed: {e.__class__.__name__}", None
+
+def probe_stdio(command, args, env=None, timeout=5, server_name="server"):
+    """Start server, send initialize (+tools/list), inspect responses. Returns (level, message)."""
+    level, msg, _tools = probe_stdio_detailed(command, args, env=env, timeout=timeout, server_name=server_name)
+    return level, msg
 
 def check_config(path, probe=False, http_timeout=3, probe_timeout=5, http_probe_fn=probe_http):
     path = Path(path)
@@ -257,14 +358,17 @@ def check_config(path, probe=False, http_timeout=3, probe_timeout=5, http_probe_
                     report.add(PASS, "args", name, f"local script exists: {sa}")
         if probe:
             resolved = cmd_str if ("/" in cmd_str) else (shutil.which(cmd_str) or cmd_str)
-            level, msg = probe_stdio(resolved, [str(a) for a in args], env=env if isinstance(env, dict) else None,
-                                     timeout=probe_timeout)
+            level, msg, tool_names = probe_stdio_detailed(resolved, [str(a) for a in args], env=env if isinstance(env, dict) else None,
+                                     timeout=probe_timeout, server_name=name)
             _sug = ""
             if level == FAIL and "timed out" in msg:
                 _sug = "Check the server starts quickly and answers initialize; remove blocking startup work and log progress to stderr"
             elif level == FAIL:
                 _sug = "Send logs to stderr, never print/log to stdout"
             report.add(level, "probe", name, msg, _sug)
+            if tool_names:
+                for tlevel, tmsg, thint in validate_tool_names(name, tool_names):
+                    report.add(tlevel, "tools", name, tmsg, thint)
     return report
 
 def render_text(report, redact=False):
