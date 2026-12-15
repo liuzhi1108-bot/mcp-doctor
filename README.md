@@ -4,6 +4,9 @@ A zero-dependency Python CLI that diagnoses broken [Model Context Protocol (MCP)
 
 ![mcp-doctor demo](assets/demo.gif)
 
+> Need auto-fix, multi-IDE sync and token budget audits? mcp-doctor Pro adds `--fix`, `--sync`, `--bundle` and `--budget` on top of everything here.
+> See the [Pro listing](https://dagenuity.gumroad.com/l/jpmdx) for the Free vs Pro comparison.
+
 ## Why?
 
 Most MCP setup failures come down to the same handful of silent traps:
