@@ -1,4 +1,5 @@
 # mcp-doctor
+[中文说明](README_ZH.md)
 
 A zero-dependency Python CLI that diagnoses broken [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server configurations for **Cursor**, **Claude Desktop**, and **Windsurf** in seconds.
 
