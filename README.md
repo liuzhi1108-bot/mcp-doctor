@@ -1,12 +1,20 @@
 # mcp-doctor
 [中文说明](README_ZH.md)
 
-A zero-dependency Python CLI that diagnoses broken [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server configurations for **Cursor**, **Claude Desktop**, and **Windsurf** in seconds.
+A zero-dependency Python CLI that diagnoses broken [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server configurations for **Cursor**, **Claude Desktop**, **Claude Code**, **Windsurf**, **VS Code**, and **Antigravity** in seconds.
 
 ![mcp-doctor demo](assets/demo.gif)
 
 > Need auto-fix, multi-IDE sync and token budget audits? mcp-doctor Pro adds `--fix`, `--sync`, `--bundle` and `--budget` on top of everything here.
 > See the [Pro listing](https://dagenuity.gumroad.com/l/jpmdx) for the Free vs Pro comparison.
+
+## What's New in v0.4.0
+
+- **Zero false positives on npm scoped packages & URLs** — `npx -y @modelcontextprotocol/server-filesystem`, `uvx owner/repo`, CLI flags, and `https://...` args are no longer falsely flagged as relative script paths.
+- **Real GUI `$PATH` trap detection (macOS / Linux)** — when a bare command (`npx`, `uvx`, `node`, etc.) resolves to a user-shell-only path (NVM, Homebrew, `~/.local/bin`, pyenv, volta, conda), `mcp-doctor` now warns and prints the exact absolute path to paste into `"command"`.
+- **Cross-platform `--probe` + notification-safe JSON-RPC + duplicate tool detection** — replaced POSIX-only `select()` with a cross-platform reader (now works on Windows too), safely skips server-initiated JSON-RPC notifications before `tools/list`, and fails on duplicate tool names that silently overwrite each other.
+- **Authenticated HTTP/SSE headers + secret hygiene** — checks `headers` for placeholder credentials (`Bearer YOUR_API_KEY`), masks real tokens in both terminal and `--json` output, and sends configured headers during HTTP probes.
+- **Broader client discovery & cleaner output** — auto-discovers project `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json` (with `"servers"` root key support), `~/.claude.json`, and `~/.gemini/config/mcp_config.json`; fixes false trailing-comma errors on valid JSON strings; eliminates duplicated `fix:`/`hint:` text; adds `--version`.
 
 ## What's New in v0.3.0
 

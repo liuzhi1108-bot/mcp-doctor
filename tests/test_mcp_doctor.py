@@ -323,5 +323,120 @@ class TestV030CommunityFeedback(unittest.TestCase):
             self.assertTrue([f for f in rb.findings if f.server == "beta"])
             self.assertEqual([f for f in ra.findings if f.server == "alpha"], [f for f in rb.findings if f.server == "alpha"])
 
+
+class TestV040FixesAndHardening(unittest.TestCase):
+    def test_npm_scoped_package_and_urls_do_not_false_positive_as_relative_path(self):
+        with tempfile.TemporaryDirectory() as t:
+            cfg = {
+                "mcpServers": {
+                    "fs": {
+                        "command": sys.executable,
+                        "args": ["-y", "@modelcontextprotocol/server-filesystem", "https://example.com/mcp", "--flag=foo/bar"],
+                    }
+                }
+            }
+            p = write(t, "ok_npm.json", json.dumps(cfg))
+            r = check_config(p)
+            self.assertEqual(r.exit_code, 0)
+            self.assertEqual(levels(r, "args"), [], msg=f"Unexpected args findings: {r.findings}")
+
+    def test_gui_path_risk_warns_for_shell_only_resolved_command(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as t:
+            p = write(t, "gui.json", json.dumps({"mcpServers": {"s": {"command": "uvx", "args": ["mcp-server-git"]}}}))
+            with mock.patch("mcp_doctor.core.shutil.which", return_value="/Users/dev/.local/bin/uvx"):
+                r = check_config(p)
+            self.assertEqual(r.exit_code, 0)
+            cmd_findings = [f for f in r.findings if f.check == "command"]
+            self.assertTrue(cmd_findings)
+            if os.name != "nt":
+                self.assertEqual(cmd_findings[0].level, WARN)
+                self.assertIn("/Users/dev/.local/bin/uvx", cmd_findings[0].hint)
+
+    def test_probe_skips_server_notifications_and_detects_duplicate_tools(self):
+        notify_and_dup_server = '''import sys, json
+for line in sys.stdin:
+    req = json.loads(line)
+    m = req.get("method")
+    if m == "initialize":
+        print(json.dumps({"jsonrpc":"2.0","method":"notifications/message","params":{"data":"booting"}}), flush=True)
+        print(json.dumps({"jsonrpc":"2.0","id":req["id"],"result":{"protocolVersion":"2024-11-05","capabilities":{}}}), flush=True)
+    elif m == "tools/list":
+        print(json.dumps({"jsonrpc":"2.0","method":"notifications/tools/list_changed"}), flush=True)
+        print(json.dumps({"jsonrpc":"2.0","id":req["id"],"result":{"tools":[{"name":"search"},{"name":"search"}]}}), flush=True)
+'''
+        with tempfile.TemporaryDirectory() as t:
+            s = write(t, "notif_srv.py", notify_and_dup_server)
+            p = write(t, "cfg.json", json.dumps({"mcpServers": {"srv": {"command": sys.executable, "args": [str(s)]}}}))
+            r = check_config(p, probe=True)
+            self.assertIn(PASS, levels(r, "probe"))
+            tool_fails = [f for f in r.findings if f.check == "tools" and f.level == FAIL]
+            self.assertTrue(tool_fails)
+            self.assertIn("duplicate tool name", tool_fails[0].message)
+            self.assertEqual(r.exit_code, 1)
+
+    def test_http_headers_placeholder_and_secret_masking_and_forwarding(self):
+        secret = "Bearer sk-real-auth-token-99999"
+        seen_headers = {}
+        def fake_probe(url, timeout=3, headers=None):
+            seen_headers.update(headers or {})
+            return PASS, "HTTP 200"
+        with tempfile.TemporaryDirectory() as t:
+            cfg = {
+                "mcpServers": {
+                    "remote": {
+                        "url": "https://mcp.example.com/sse",
+                        "headers": {
+                            "Authorization": secret,
+                            "X-Bad": "Bearer YOUR_API_KEY",
+                        },
+                    }
+                }
+            }
+            p = write(t, "hdr.json", json.dumps(cfg))
+            r = check_config(p, http_probe_fn=fake_probe)
+            self.assertEqual(seen_headers.get("Authorization"), secret)
+            self.assertIn(FAIL, levels(r, "headers"))
+            self.assertIn(PASS, levels(r, "headers"))
+            out = render_text(r) + json.dumps(report_to_dict(r))
+            self.assertNotIn("sk-real-auth-token-99999", out)
+            self.assertNotIn("YOUR_API_KEY", out)
+
+    def test_vscode_mcp_json_supports_servers_root_key(self):
+        with tempfile.TemporaryDirectory() as t:
+            vdir = Path(t) / ".vscode"
+            vdir.mkdir()
+            p = vdir / "mcp.json"
+            p.write_text(json.dumps({"servers": {"local": {"command": sys.executable, "args": []}}}), encoding="utf-8")
+            r = check_config(p)
+            self.assertEqual(r.exit_code, 0)
+            self.assertIn(PASS, levels(r, "json"))
+
+    def test_valid_json_with_comma_bracket_inside_string_does_not_false_fail(self):
+        with tempfile.TemporaryDirectory() as t:
+            cfg = {"mcpServers": {"s": {"command": sys.executable, "args": ["--expr", "a, ]"]}}}
+            p = write(t, "str_comma.json", json.dumps(cfg))
+            r = check_config(p)
+            self.assertEqual(r.exit_code, 0)
+            self.assertNotIn(FAIL, levels(r, "json"))
+
+    def test_render_text_does_not_duplicate_identical_fix_and_hint(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = write(t, "dup.json", json.dumps({"mcpServers": {"s": {"command": "definitely-not-a-real-command-xyz"}}}))
+            r = check_config(p)
+            text = render_text(r)
+            self.assertIn("| hint:", text)
+            self.assertNotIn("| fix:", text)
+
+    def test_cli_version_flag(self):
+        import io, contextlib
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            with self.assertRaises(SystemExit) as cm:
+                main(["--version"])
+        self.assertEqual(cm.exception.code, 0)
+        self.assertIn("0.4.0", buf.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

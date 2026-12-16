@@ -2,9 +2,17 @@
 
 [English README](README.md)
 
-一个零依赖的 Python 命令行工具，几秒钟就能诊断出 [Model Context Protocol（MCP）](https://modelcontextprotocol.io/) 服务器配置的问题，支持 **Cursor**、**Claude Desktop** 和 **Windsurf**。
+一个零依赖的 Python 命令行工具，几秒钟就能诊断出 [Model Context Protocol（MCP）](https://modelcontextprotocol.io/) 服务器配置的问题，支持 **Cursor**、**Claude Desktop**、**Claude Code**、**Windsurf**、**VS Code** 和 **Antigravity**。
 
 ![mcp-doctor demo](assets/demo.gif)
+
+## v0.4.0 更新说明
+
+- **消除 npm 作用域包与 URL 误报** —— `npx -y @modelcontextprotocol/server-filesystem`、`uvx owner/repo`、CLI 参数和 `https://...` 不再被误判为「相对路径风险」。
+- **真正抓出 GUI `$PATH` 陷阱（macOS / Linux）** —— 当裸命令（`npx`、`uvx`、`node` 等）解析到 NVM / Homebrew / `~/.local/bin` / conda 等 GUI 应用不继承的路径时，主动报 `WARN` 并直接给出可粘贴的绝对路径。
+- **跨平台 `--probe` + 跳过服务端通知 + 重名工具检测** —— 弃用仅限 POSIX 的 `select()` 管道读取，现已兼容 Windows；自动跳过服务端合法的 JSON-RPC 通知消息防止 `tools/list` 漏读；新增重名工具 `FAIL` 检测。
+- **支持带鉴权 `headers` 的远程 HTTP/SSE 探测与脱敏** —— 检查 `headers` 占位符（如 `Bearer YOUR_API_KEY`），终端与 `--json` 输出严格打码，并在 HTTP 探测时真实携带请求头。
+- **扩展客户端发现与输出降噪** —— 自动发现项目级 `.mcp.json`、`.cursor/mcp.json`、`.vscode/mcp.json`（兼容 `"servers"` 根节点）、`~/.claude.json` 与 `~/.gemini/config/mcp_config.json`；修复合法 JSON 字符串含 `",}"` 误报尾逗号；消除终端重复打印同一段 `fix:`/`hint:`；新增 `--version`。
 
 ## v0.3.0 更新说明
 

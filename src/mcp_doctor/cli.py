@@ -1,13 +1,18 @@
 import argparse, json, sys
 from pathlib import Path
+from . import __version__
 from .core import check_config, discover_configs, render_text, report_to_dict
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="mcp-doctor", description="Diagnose MCP client configs (Cursor/Claude Desktop/Windsurf).")
+    ap = argparse.ArgumentParser(
+        prog="mcp-doctor",
+        description="Diagnose MCP client configs (Cursor / Claude Desktop / Claude Code / Windsurf / VS Code / Antigravity).",
+    )
+    ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     ap.add_argument("--config", help="Path to a specific MCP config JSON")
     ap.add_argument("--json", action="store_true", help="Emit JSON report")
     ap.add_argument("--redact", action="store_true", help="Hide home directory paths in output")
-    ap.add_argument("--probe", action="store_true", help="Run stdio initialize handshake probe (5s timeout)")
+    ap.add_argument("--probe", action="store_true", help="Run stdio initialize handshake + tools/list probe (5s timeout)")
     ap.add_argument("--timeout", type=float, default=3, help="HTTP probe timeout seconds (default 3)")
     ap.add_argument("--probe-timeout", type=float, default=5, help="Stdio probe timeout seconds (default 5)")
     ap.add_argument("--verbose", action="store_true", help="Also print each config file's mtime and short (12-char) sha256")
