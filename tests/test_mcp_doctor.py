@@ -250,5 +250,78 @@ class TestToolsListV02(unittest.TestCase):
             lvl, msg, tools = probe_stdio_detailed(sys.executable, [str(write(t, "e.py", make_tools_server([])))])
             self.assertEqual(lvl, PASS); self.assertEqual(tools, [])
 
+class TestV030CommunityFeedback(unittest.TestCase):
+    def test_p0_config_path_and_json_error_line_column(self):
+        with tempfile.TemporaryDirectory() as t:
+            # Error is on line 3 ("bad" token).
+            p = write(t, "bad3.json", '{\n  "mcpServers": {\n    bad\n  }\n}\n')
+            r = check_config(p)
+            self.assertEqual(r.exit_code, 1)
+            msgs = [f.message for f in r.findings if f.check == "json" and f.level == FAIL]
+            self.assertTrue(msgs)
+            self.assertIn("line=3", msgs[0]); self.assertIn("column=", msgs[0])
+            self.assertIn("line 3 column", msgs[0])
+            text = render_text(r)
+            self.assertTrue(text.startswith(f"Config: {p}"))
+            self.assertEqual(report_to_dict(r)["config"], str(p))
+    def test_p1_cursor_warn_over_60_with_split_lengths(self):
+        out = validate_tool_names("abcd", ["t" * 57])  # 4 + 57 = 61
+        cursor = [m for l, m, h in out if l == WARN and "Cursor" in m]
+        self.assertTrue(cursor)
+        self.assertIn("server_prefix_len=4", cursor[0]); self.assertIn("tool_name_len=57", cursor[0]); self.assertIn("combined_len=61", cursor[0])
+        self.assertIn("hash", cursor[0]); self.assertIn("settings UI will still warn", cursor[0])
+        hint = [h for l, m, h in out if "Cursor" in m][0]
+        self.assertIn("server key", hint)
+        # 61 <= 64: no Claude combined-length warning yet
+        self.assertFalse([m for l, m, h in out if "Claude tool name length warning" in m])
+    def test_p1_claude_warn_over_64_with_split_lengths(self):
+        out = validate_tool_names("abcd", ["t" * 61])  # 4 + 61 = 65
+        claude = [m for l, m, h in out if l == WARN and "Claude tool name length warning" in m]
+        self.assertTrue(claude)
+        self.assertIn("server_prefix_len=4", claude[0]); self.assertIn("tool_name_len=61", claude[0]); self.assertIn("combined_len=65", claude[0])
+    def test_p1_split_lengths_in_pass_message(self):
+        out = validate_tool_names("srv", ["get_data"])
+        self.assertIn("server_prefix_len=3", out[0][1]); self.assertIn("tool_name_len=8", out[0][1]); self.assertIn("combined_len=11", out[0][1])
+    def test_p2_verbose_mtime_and_short_sha256_default_hidden(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as t:
+            content = json.dumps({"mcpServers": {"s": {"command": sys.executable}}})
+            p = write(t, "v.json", content)
+            r = check_config(p)
+            expected = hashlib.sha256(Path(p).read_bytes()).hexdigest()[:12]
+            self.assertEqual(r.config_sha256_short, expected); self.assertEqual(len(r.config_sha256_short), 12)
+            self.assertTrue(r.config_mtime)
+            verbose_text = render_text(r, verbose=True)
+            self.assertIn(expected, verbose_text); self.assertIn("Config mtime", verbose_text)
+            self.assertNotIn("Config sha256", render_text(r))
+            d = report_to_dict(r, verbose=True)
+            self.assertEqual(d["config_sha256_short"], expected); self.assertEqual(d["config_mtime"], r.config_mtime)
+            self.assertNotIn("config_sha256_short", report_to_dict(r))
+    def test_p2_cli_verbose_flag(self):
+        import io, contextlib, hashlib
+        with tempfile.TemporaryDirectory() as t:
+            p = write(t, "cv.json", json.dumps({"mcpServers": {"s": {"command": sys.executable}}}))
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = main(["--config", str(p), "--verbose", "--redact"])
+            self.assertEqual(code, 0)
+            out = buf.getvalue()
+            self.assertIn(hashlib.sha256(Path(p).read_bytes()).hexdigest()[:12], out); self.assertIn("Config mtime", out)
+    def test_p2_diff_fixture_one_server_difference(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as t:
+            base = {"mcpServers": {"alpha": {"command": sys.executable}}}
+            extra = {"mcpServers": {"alpha": {"command": sys.executable}, "beta": {"command": sys.executable}}}
+            pa = write(t, "a.json", json.dumps(base)); pb = write(t, "b.json", json.dumps(extra))
+            ra, rb = check_config(pa), check_config(pb)
+            # Paths and hashes accurately distinguish the two fixtures.
+            self.assertEqual(ra.config, str(pa)); self.assertEqual(rb.config, str(pb))
+            self.assertNotEqual(ra.config_sha256_short, rb.config_sha256_short)
+            self.assertEqual(rb.config_sha256_short, hashlib.sha256(Path(pb).read_bytes()).hexdigest()[:12])
+            # Diagnosis difference: only B reports findings for server "beta".
+            self.assertFalse([f for f in ra.findings if f.server == "beta"])
+            self.assertTrue([f for f in rb.findings if f.server == "beta"])
+            self.assertEqual([f for f in ra.findings if f.server == "alpha"], [f for f in rb.findings if f.server == "alpha"])
+
 if __name__ == "__main__":
     unittest.main()

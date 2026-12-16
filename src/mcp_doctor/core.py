@@ -1,6 +1,7 @@
 """mcp-doctor core checks. Stdlib only."""
-import json, os, re, select, shutil, ssl, subprocess, sys, urllib.request, urllib.error
+import hashlib, json, os, re, select, shutil, ssl, subprocess, sys, urllib.request, urllib.error
 from dataclasses import dataclass, field, asdict
+from datetime import datetime, timezone
 from pathlib import Path
 
 PASS, WARN, FAIL = "PASS", "WARN", "FAIL"
@@ -47,6 +48,8 @@ class Finding:
 class Report:
     config: str
     findings: list = field(default_factory=list)
+    config_mtime: str = ""
+    config_sha256_short: str = ""
     def add(self, level, check, server, message, suggestion="", hint=""):
         if level in (WARN, FAIL) and not hint:
             hint = default_hint(check, message, suggestion)
@@ -109,6 +112,16 @@ def probe_http(url, timeout=3):
 
 TOOL_NAME_RE = re.compile(r"^[a-zA-Z0-9_-]+$")
 TOOL_NAME_MAX = 128
+CURSOR_COMBINED_MAX = 60
+CLAUDE_COMBINED_MAX = 64
+
+def config_file_meta(path, raw):
+    """Return (mtime_iso_utc, sha256_short_12) for a config file's raw bytes."""
+    try:
+        mtime = datetime.fromtimestamp(Path(path).stat().st_mtime, tz=timezone.utc).isoformat()
+    except Exception:
+        mtime = ""
+    return mtime, hashlib.sha256(raw).hexdigest()[:12]
 
 def validate_tool_names(server_name, tool_names):
     """Check tool names for silent-drop risks. Returns [(level, message, hint)].
@@ -121,6 +134,7 @@ def validate_tool_names(server_name, tool_names):
     """
     out = []
     prefix = f"mcp__{server_name}__"
+    server_prefix_len = len(str(server_name))
     for name in tool_names:
         sname = "" if name is None else str(name)
         if not TOOL_NAME_RE.match(sname):
@@ -133,13 +147,25 @@ def validate_tool_names(server_name, tool_names):
                         f"tool name length {len(sname)} exceeds 128 characters (raw length > 128): {sname!r}",
                         "Shorten the tool name to 128 characters or fewer so clients do not silently drop it"))
             continue
+        tool_name_len = len(sname)
+        combined_len = server_prefix_len + tool_name_len
+        split = f"server_prefix_len={server_prefix_len} + tool_name_len={tool_name_len} = combined_len={combined_len}"
         total = len(prefix) + len(sname)
         if total > TOOL_NAME_MAX:
             out.append((WARN,
-                        f"tool name with Claude Code client prefix exceeds 128 characters: prefix length {len(prefix)} ({prefix!r}) + tool name length {len(sname)} = total {total} > 128; Claude Code may silently drop this tool",
+                        f"tool name with Claude Code client prefix exceeds 128 characters: prefix length {len(prefix)} ({prefix!r}) + tool name length {len(sname)} = total {total} > 128; {split}; Claude Code may silently drop this tool",
                         "Shorten the server key in your client config (the \"mcpServers\" key) or shorten the tool name, so mcp__<server_name>__<tool_name> stays within 128 characters"))
         else:
-            out.append((PASS, f"tool name OK: {sname} (prefixed length {total} <= 128)", ""))
+            out.append((PASS, f"tool name OK: {sname} ({split}; prefixed length {total} <= 128)", ""))
+        # Per-client combined-length rules (split prefix/tool lengths above).
+        if combined_len > CURSOR_COMBINED_MAX:
+            out.append((WARN,
+                        f"Cursor tool name length warning: {split} > 60 (Cursor limit); shorten the server key in your local config to work around this; newer Cursor versions may apply hash truncation as a fallback, but the settings UI will still warn",
+                        "Shorten the server key in your local config (the \"mcpServers\" key) or shorten the tool name so server_prefix_len + tool_name_len stays within 60 for Cursor; hash truncation in newer Cursor is only a fallback and the settings UI will still warn"))
+        if combined_len > CLAUDE_COMBINED_MAX:
+            out.append((WARN,
+                        f"Claude tool name length warning: {split} > 64 (Claude limit); shorten the server key or the tool name",
+                        "Shorten the server key in your client config (the \"mcpServers\" key) or shorten the tool name so server_prefix_len + tool_name_len stays within 64 for Claude"))
     return out
 
 def _kill_and_wait(proc):
@@ -272,6 +298,7 @@ def check_config(path, probe=False, http_timeout=3, probe_timeout=5, http_probe_
         report.add(FAIL, "config", "-", "config file not found", "Check the --config path")
         return report
     raw = path.read_bytes()
+    report.config_mtime, report.config_sha256_short = config_file_meta(path, raw)
     if raw.startswith(b"\xef\xbb\xbf"):
         report.add(WARN, "json", "-", "UTF-8 BOM detected", "Save the file as UTF-8 without BOM")
     text = raw.decode("utf-8-sig", errors="replace")
@@ -280,8 +307,8 @@ def check_config(path, probe=False, http_timeout=3, probe_timeout=5, http_probe_
     try:
         data = json.loads(text)
     except json.JSONDecodeError as e:
-        report.add(FAIL, "json", "-", f"invalid JSON at line {e.lineno} column {e.colno}: {e.msg}",
-                   "Fix the JSON syntax")
+        report.add(FAIL, "json", "-", f"invalid JSON at line {e.lineno} column {e.colno}: {e.msg}; line={e.lineno}, column={e.colno} in config file {path} (see the Config path printed in this report)",
+                   f"Fix the JSON syntax at line {e.lineno}, column {e.colno} in the config file printed above")
         return report
     if not isinstance(data, dict) or "mcpServers" not in data:
         report.add(FAIL, "json", "-", "missing mcpServers root key", "Add a top-level \"mcpServers\" object")
@@ -371,8 +398,13 @@ def check_config(path, probe=False, http_timeout=3, probe_timeout=5, http_probe_
                     report.add(tlevel, "tools", name, tmsg, thint)
     return report
 
-def render_text(report, redact=False):
+def render_text(report, redact=False, verbose=False):
     lines = [f"Config: {report.config}"]
+    if verbose:
+        if getattr(report, "config_mtime", ""):
+            lines.append(f"Config mtime (UTC): {report.config_mtime}")
+        if getattr(report, "config_sha256_short", ""):
+            lines.append(f"Config sha256 (short, 12): {report.config_sha256_short}")
     for f in report.findings:
         line = f"[{f.level}] ({f.check}) {f.server}: {f.message}"
         if f.suggestion:
@@ -388,10 +420,13 @@ def render_text(report, redact=False):
     out = "\n".join(lines)
     return redact_text(out, redact=redact)
 
-def report_to_dict(report, redact=False):
+def report_to_dict(report, redact=False, verbose=False):
     d = {"config": redact_text(report.config, redact=redact), "counts": report.counts(),
          "exit_code": report.exit_code,
          "findings": [{**asdict(f), "message": redact_text(f.message, redact=redact),
                        "suggestion": redact_text(f.suggestion, redact=redact),
                        "hint": redact_text(getattr(f, "hint", ""), redact=redact)} for f in report.findings]}
+    if verbose:
+        d["config_mtime"] = getattr(report, "config_mtime", "")
+        d["config_sha256_short"] = getattr(report, "config_sha256_short", "")
     return d

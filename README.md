@@ -8,6 +8,12 @@ A zero-dependency Python CLI that diagnoses broken [Model Context Protocol (MCP)
 > Need auto-fix, multi-IDE sync and token budget audits? mcp-doctor Pro adds `--fix`, `--sync`, `--bundle` and `--budget` on top of everything here.
 > See the [Pro listing](https://dagenuity.gumroad.com/l/jpmdx) for the Free vs Pro comparison.
 
+## What's New in v0.3.0
+
+- **Reports always print the config path actually read** — every report starts with the exact config file path, and JSON parse failures now report the precise line/column of the syntax error, so you can jump straight to the offending spot.
+- **Tool-name length checks show the split** — the check now reports `server_prefix_len + tool_name_len = combined_len` separately instead of a single total. It warns when `combined_len` exceeds **60 for Cursor** or **64 for Claude** (shortening the server key is the workaround; hash-truncated names can still trip the client UI warning, and the report notes that). The existing 128-character checks are unchanged.
+- **New `--verbose` flag** — shows each config file's modification time (mtime) and a 12-character short sha256, so you can confirm the file being read is the one you think it is.
+
 ## Why?
 
 Most MCP setup failures come down to the same handful of silent traps:

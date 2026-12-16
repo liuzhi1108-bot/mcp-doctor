@@ -10,6 +10,7 @@ def main(argv=None):
     ap.add_argument("--probe", action="store_true", help="Run stdio initialize handshake probe (5s timeout)")
     ap.add_argument("--timeout", type=float, default=3, help="HTTP probe timeout seconds (default 3)")
     ap.add_argument("--probe-timeout", type=float, default=5, help="Stdio probe timeout seconds (default 5)")
+    ap.add_argument("--verbose", action="store_true", help="Also print each config file's mtime and short (12-char) sha256")
     ns = ap.parse_args(argv)
     paths = [Path(ns.config)] if ns.config else discover_configs()
     if not paths:
@@ -22,11 +23,11 @@ def main(argv=None):
     reports = [check_config(p, probe=ns.probe, http_timeout=ns.timeout, probe_timeout=ns.probe_timeout) for p in paths]
     exit_code = 1 if any(r.exit_code for r in reports) else 0
     if ns.json:
-        data = [report_to_dict(r, redact=ns.redact) for r in reports]
+        data = [report_to_dict(r, redact=ns.redact, verbose=ns.verbose) for r in reports]
         print(json.dumps(data[0] if len(data) == 1 else data, indent=2, ensure_ascii=False))
     else:
         for r in reports:
-            print(render_text(r, redact=ns.redact))
+            print(render_text(r, redact=ns.redact, verbose=ns.verbose))
     return exit_code
 
 if __name__ == "__main__":
