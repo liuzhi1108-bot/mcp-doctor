@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>mcp-doctor — Free Browser MCP Config Diagnostics (v0.4.0)</title>
+<meta name="description" content="Diagnose broken MCP server configs for Cursor, Claude Desktop, Claude Code, VS Code, Windsurf & Antigravity in seconds. 100% client-side, zero uploads." />
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --panel-2: #0f172a;
+    --border: #1f2937;
+    --border-hi: #334155;
+    --ink: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #818cf8;
+    --pass: #22c55e;
+    --pass-bg: rgba(34, 197, 94, 0.14);
+    --warn: #f59e0b;
+    --warn-bg: rgba(245, 158, 11, 0.14);
+    --fail: #ef4444;
+    --fail-bg: rgba(239, 68, 68, 0.15);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.55; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .topbar {
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, #0f172a 0%, #0b1120 100%);
+    padding: 16px 24px;
+  }
+  .topbar-inner {
+    max-width: 1380px; margin: 0 auto;
+    display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .logo { font-family: var(--mono); font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+  .logo span { color: var(--accent); }
+  .badge { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border-hi); color: #cbd5e1; background: rgba(255,255,255,0.04); }
+  .badge-privacy { color: #86efac; border-color: rgba(34, 197, 94, 0.35); background: rgba(34, 197, 94, 0.08); }
+  .top-links { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+  .btn {
+    border: 1px solid var(--border-hi); background: #1e293b; color: #f8fafc;
+    border-radius: 8px; padding: 7px 12px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.12s;
+  }
+  .btn:hover { background: #334155; text-decoration: none; }
+  .btn-primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  .btn-primary:hover { background: #0369a1; }
+  .btn-pro { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); border-color: #a78bfa; color: #fff; }
+  .btn-pro:hover { filter: brightness(1.08); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+  .hero-strip {
+    max-width: 1380px; margin: 16px auto 0; padding: 0 20px;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .hero-strip p { margin: 0; font-size: 13.5px; color: var(--muted); }
+  .preset-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .preset-lbl { font-size: 12px; color: var(--muted); font-weight: 600; }
+
+  .grid {
+    max-width: 1380px; margin: 14px auto 24px; padding: 0 20px;
+    display: grid; grid-template-columns: 1.02fr 1fr; gap: 18px; align-items: start;
+  }
+  @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px 18px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  }
+  .card-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px;
+  }
+  .card-head h2 { margin: 0; font-size: 14.5px; font-weight: 700; color: #f1f5f9; }
+
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  select, input[type="text"] {
+    background: var(--panel-2); color: var(--ink); border: 1px solid var(--border-hi);
+    border-radius: 8px; padding: 6px 10px; font-size: 12.5px; font-family: inherit;
+  }
+  .chk-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #cbd5e1; cursor: pointer; }
+  textarea {
+    width: 100%; background: #020617; color: #e2e8f0; border: 1px solid var(--border-hi);
+    border-radius: 10px; padding: 12px; font-family: var(--mono); font-size: 12.5px; line-height: 1.55;
+    resize: vertical; outline: none;
+  }
+  textarea:focus { border-color: var(--accent); }
+  #config_input { min-height: 330px; }
+  #tools_input { min-height: 76px; margin-top: 6px; }
+  .sub-lbl { display: block; font-size: 12px; color: var(--muted); margin-top: 12px; font-weight: 600; }
+
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+  .kpi { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 8px; text-align: center; }
+  .kpi .n { font-size: 22px; font-weight: 800; font-family: var(--mono); }
+  .kpi .t { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .findings { max-height: 360px; overflow-y: auto; padding-right: 2px; }
+  .finding {
+    border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; margin-bottom: 8px;
+    background: var(--panel-2); font-size: 12.5px;
+  }
+  .finding.PASS { border-left: 4px solid var(--pass); }
+  .finding.WARN { border-left: 4px solid var(--warn); }
+  .finding.FAIL { border-left: 4px solid var(--fail); }
+  .f-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+  .lvl { font-family: var(--mono); font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 4px; }
+  .lvl.PASS { color: var(--pass); background: var(--pass-bg); }
+  .lvl.WARN { color: var(--warn); background: var(--warn-bg); }
+  .lvl.FAIL { color: var(--fail); background: var(--fail-bg); }
+  .f-meta { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+  .f-msg { color: #f1f5f9; word-break: break-word; }
+  .f-hint { margin-top: 6px; padding: 6px 9px; border-radius: 6px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.2); color: #bae6fd; font-size: 12px; }
+
+  .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin: 16px 0 12px; flex-wrap: wrap; }
+  .tab {
+    background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--muted);
+    padding: 8px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  pre.codebox {
+    margin: 0; background: #020617; border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; font-family: var(--mono); font-size: 12px; overflow: auto; max-height: 240px; color: #cbd5e1;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .change-list { margin: 0 0 10px; padding-left: 18px; font-size: 12.5px; color: #cbd5e1; }
+  .change-list li { margin-bottom: 4px; }
+
+  .budget-bar-wrap { background: #020617; border: 1px solid var(--border); border-radius: 999px; height: 12px; overflow: hidden; margin: 8px 0 10px; }
+  .budget-bar { height: 100%; background: linear-gradient(90deg, #22c55e, #f59e0b, #ef4444); transition: width 0.2s; }
+  table.mini { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+  table.mini th, table.mini td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+  table.mini th { background: #0f172a; color: var(--muted); }
+
+  .cta-grid {
+    max-width: 1380px; margin: 0 auto 36px; padding: 0 20px;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+  }
+  @media (max-width: 900px) { .cta-grid { grid-template-columns: 1fr; } }
+  .cta-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px;
+  }
+  .cta-card.pro { border-color: rgba(129, 140, 248, 0.5); background: linear-gradient(180deg, rgba(79,70,229,0.12) 0%, var(--panel) 100%); }
+  .cta-card h3 { margin: 0 0 6px; font-size: 14.5px; }
+  .cta-card p { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); }
+  .cmd-pill {
+    display: block; background: #020617; border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; font-family: var(--mono); font-size: 11.5px; color: #7dd3fc; margin-bottom: 10px;
+    overflow-x: auto; white-space: nowrap;
+  }
+  .toast {
+    position: fixed; bottom: 18px; right: 18px; background: #0284c7; color: #fff;
+    padding: 9px 15px; border-radius: 8px; font-size: 12.5px; font-weight: 600; display: none; z-index: 99;
+  }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="logo">mcp-<span>doctor</span></div>
+        <span class="badge">v0.4.0 Playground</span>
+        <span class="badge badge-privacy" id="t_privacy">100% Client-Side · Zero Network Calls</span>
+      </div>
+      <div class="top-links">
+        <button class="btn btn-sm" id="lang_btn" onclick="toggleLang()">中文</button>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">GitHub CLI (Free)</a>
+        <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu" target="_blank" rel="noopener" id="t_cheat_btn">Free Cheat Sheet ($0)</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx" target="_blank" rel="noopener" id="t_pro_btn">Get mcp-doctor Pro</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="hero-strip">
+    <p id="t_subtitle">Paste your MCP JSON config to catch GUI $PATH traps, placeholder secrets, broken JSON, and 60/64/128-char tool silent drops — offline in your browser.</p>
+    <div class="preset-bar">
+      <span class="preset-lbl" id="t_presets_lbl">Load example:</span>
+      <button class="btn btn-sm" onclick="loadPreset('classic')" id="t_p_classic">5 Classic Traps</button>
+      <button class="btn btn-sm" onclick="loadPreset('tool_drop')" id="t_p_tooldrop">60/64/128 Tool Drop</button>
+      <button class="btn btn-sm" onclick="loadPreset('clean_v04')" id="t_p_clean">v0.4.0 Zero False Positives</button>
+      <button class="btn btn-sm" onclick="loadPreset('vscode')" id="t_p_vscode">VS Code "servers"</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-head">
+        <h2 id="t_editor_title">1. MCP Config Input (Runs Locally in Browser)</h2>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input id="file_input" type="file" accept=".json,application/json" style="display:none;" onchange="loadLocalFile(this.files)" />
+          <button class="btn btn-sm" onclick="document.getElementById('file_input').click()" id="t_load_file">Open .json File</button>
+          <button class="btn btn-sm btn-primary" onclick="runCheck()" id="t_run_btn">Run Diagnosis</button>
+        </div>
+      </div>
+
+      <div class="controls">
+        <label style="font-size:12px;color:var(--muted);font-weight:600;" for="client_select" id="t_client_lbl">Client:</label>
+        <select id="client_select" onchange="runCheck()">
+          <option value="cursor">Cursor (~/.cursor/mcp.json)</option>
+          <option value="claude_desktop">Claude Desktop (claude_desktop_config.json)</option>
+          <option value="claude_code">Claude Code (.mcp.json / ~/.claude.json)</option>
+          <option value="vscode">VS Code (.vscode/mcp.json · "servers")</option>
+          <option value="windsurf">Windsurf (mcp_config.json)</option>
+          <option value="antigravity">Antigravity (~/.gemini/config/mcp_config.json)</option>
+        </select>
+        <label class="chk-lbl"><input id="redact_chk" type="checkbox" checked onchange="runCheck()" /><span id="t_redact_lbl">Redact home paths (~)</span></label>
+      </div>
+
+      <textarea id="config_input" spellcheck="false" placeholder='{"mcpServers": { ... }}'></textarea>
+
+      <label class="sub-lbl" for="tools_input" id="t_tools_lbl">Optional: Test tools/list names for Cursor (60) / Claude (64) / Claude Code (128) silent-drop limits (format: server_key: tool1, tool2)</label>
+      <textarea id="tools_input" spellcheck="false" placeholder="my_long_server_key: create_issue, get_user_profile"></textarea>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2 id="t_result_title">2. Diagnostic Report &amp; Pro Previews</h2>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-sm" onclick="copyTextReport()" id="t_copy_btn">Copy Report</button>
+          <button class="btn btn-sm" onclick="exportHtmlReport()" id="t_export_btn">Export HTML Report</button>
+        </div>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi"><div class="n" id="k_pass" style="color:var(--pass);">0</div><div class="t">PASS</div></div>
+        <div class="kpi"><div class="n" id="k_warn" style="color:var(--warn);">0</div><div class="t">WARN</div></div>
+        <div class="kpi"><div class="n" id="k_fail" style="color:var(--fail);">0</div><div class="t">FAIL</div></div>
+        <div class="kpi"><div class="n" id="k_exit">0</div><div class="t">EXIT CODE</div></div>
+      </div>
+
+      <div class="findings" id="findings_list"></div>
+
+      <div class="tabs">
+        <button class="tab active" id="tab_fix" onclick="switchPreviewTab('fix')">Pro Preview: --fix</button>
+        <button class="tab" id="tab_budget" onclick="switchPreviewTab('budget')">Pro Preview: --budget</button>
+        <button class="tab" id="tab_cli" onclick="switchPreviewTab('cli')">CLI Output</button>
+      </div>
+
+      <div id="pane_fix" class="tab-pane active">
+        <ul class="change-list" id="fix_changes"></ul>
+        <pre class="codebox" id="fix_json"></pre>
+        <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);">
+          <span id="t_fix_note">Preview only. mcp-doctor Pro resolves real local binary paths, creates timestamped backups, and writes atomically via <code>--fix</code>.</span>
+          <button class="btn btn-sm" onclick="copyFixedJson()">Copy Preview JSON</button>
+        </div>
+      </div>
+
+      <div id="pane_budget" class="tab-pane">
+        <div id="budget_summary" style="font-size:12.5px;color:#e2e8f0;"></div>
+        <div class="budget-bar-wrap"><div class="budget-bar" id="budget_bar" style="width:0%;"></div></div>
+        <table class="mini">
+          <thead><tr><th>Server</th><th>Tools</th><th>Est. Tokens</th></tr></thead>
+          <tbody id="budget_tbody"></tbody>
+        </table>
+        <p style="margin:8px 0 0;font-size:11.5px;color:var(--muted);" id="t_budget_note">Browser estimate (~210 tokens/tool). mcp-doctor Pro runs live <code>tools/list</code> schema measurement via <code>--budget</code>.</p>
+      </div>
+
+      <div id="pane_cli" class="tab-pane">
+        <pre class="codebox" id="cli_text"></pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="cta-grid">
+    <div class="cta-card">
+      <h3 id="t_cta1_h">Need live stdio &amp; HTTP probing?</h3>
+      <p id="t_cta1_p">Browsers cannot spawn local stdio processes or catch stdout JSON-RPC pollution. Install the zero-dependency Python CLI locally:</p>
+      <code class="cmd-pill">git clone https://github.com/liuzhi1108-bot/mcp-doctor.git &amp;&amp; pip install -e ./mcp-doctor &amp;&amp; mcp-doctor --probe</code>
+      <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">View on GitHub →</a>
+    </div>
+    <div class="cta-card">
+      <h3 id="t_cta2_h">Free MCP Troubleshooting Cheat Sheet</h3>
+      <p id="t_cta2_p">8 silent MCP traps, the 60/64/128-char tool drop formula, and exact config paths across Cursor, Claude Desktop, Windsurf &amp; VS Code (PDF + Markdown, $0 PWYW).</p>
+      <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu" target="_blank" rel="noopener">Get Free Cheat Sheet ($0) →</a>
+    </div>
+    <div class="cta-card pro">
+      <h3 id="t_cta3_h">Upgrade to mcp-doctor Pro</h3>
+      <p id="t_cta3_p">Adds safe auto-fix (<code>--fix</code>), multi-IDE sync (<code>--sync</code> across Cursor/Claude/Windsurf/VS Code), redacted support bundles (<code>--bundle</code>), and live token budget audits (<code>--budget</code>).</p>
+      <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx" target="_blank" rel="noopener">Compare Free vs Pro on Gumroad →</a>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script src="checker.js"></script>
+<script>
+let currentLang = "en";
+let lastReport = null;
+
+const I18N = {
+  en: {
+    langBtn: "中文",
+    privacy: "100% Client-Side · Zero Network Calls",
+    cheatBtn: "Free Cheat Sheet ($0)",
+    proBtn: "Get mcp-doctor Pro",
+    subtitle: "Paste your MCP JSON config to catch GUI $PATH traps, placeholder secrets, broken JSON, and 60/64/128-char tool silent drops — offline in your browser.",
+    presetsLbl: "Load example:",
+    pClassic: "5 Classic Traps",
+    pToolDrop: "60/64/128 Tool Drop",
+    pClean: "v0.4.0 Zero False Positives",
+    pVscode: 'VS Code "servers"',
+    editorTitle: "1. MCP Config Input (Runs Locally in Browser)",
+    loadFile: "Open .json File",
+    runBtn: "Run Diagnosis",
+    clientLbl: "Client:",
+    redactLbl: "Redact home paths (~)",
+    toolsLbl: "Optional: Test tools/list names for Cursor (60) / Claude (64) / Claude Code (128) silent-drop limits (format: server_key: tool1, tool2)",
+    resultTitle: "2. Diagnostic Report & Pro Previews",
+    copyBtn: "Copy Report",
+    exportBtn: "Export HTML Report",
+    fixNote: "Preview only. mcp-doctor Pro resolves real local binary paths, creates timestamped backups, and writes atomically via --fix.",
+    budgetNote: "Browser estimate (~210 tokens/tool). mcp-doctor Pro runs live tools/list schema measurement via --budget.",
+    cta1H: "Need live stdio & HTTP probing?",
+    cta1P: "Browsers cannot spawn local stdio processes or catch stdout JSON-RPC pollution. Install the zero-dependency Python CLI locally:",
+    cta2H: "Free MCP Troubleshooting Cheat Sheet",
+    cta2P: "8 silent MCP traps, the 60/64/128-char tool drop formula, and exact config paths across Cursor, Claude Desktop, Windsurf & VS Code (PDF + Markdown, $0 PWYW).",
+    cta3H: "Upgrade to mcp-doctor Pro",
+    cta3P: "Adds safe auto-fix (--fix), multi-IDE sync (--sync across Cursor/Claude/Windsurf/VS Code), redacted support bundles (--bundle), and live token budget audits (--budget)."
+  },
+  zh: {
+    langBtn: "English",
+    privacy: "100% 浏览器本地运行 · 零数据上传",
+    cheatBtn: "免费速查表 ($0)",
+    proBtn: "了解 mcp-doctor Pro",
+    subtitle: "粘贴你的 MCP JSON 配置，一秒检出 GUI $PATH 陷阱、占位符密钥、JSON 尾逗号与 60/64/128 字符工具静默丢弃——数据绝不出浏览器。",
+    presetsLbl: "一键示例：",
+    pClassic: "5 大经典坑位",
+    pToolDrop: "60/64/128 工具丢弃",
+    pClean: "v0.4.0 零误报样例",
+    pVscode: 'VS Code "servers"',
+    editorTitle: "1. 粘贴 MCP 配置（纯本地离线计算）",
+    loadFile: "读取本地 .json",
+    runBtn: "立即体检",
+    clientLbl: "客户端：",
+    redactLbl: "隐藏用户目录路径 (~)",
+    toolsLbl: "可选：粘贴 tools/list 工具名，实测 Cursor (60) / Claude (64) / Claude Code (128) 字符超限（格式：server_key: tool1, tool2）",
+    resultTitle: "2. 体检报告与 Pro 能力预览",
+    copyBtn: "复制纯文本报告",
+    exportBtn: "导出 HTML 体检报告",
+    fixNote: "仅为浏览器静态修复预览；mcp-doctor Pro 的 --fix 会解析本机真实路径、自动时间戳备份并原子写入。",
+    budgetNote: "浏览器端按每个工具约 210 tokens 估算；mcp-doctor Pro 的 --budget 会实测真实 tools/list schema 占用。",
+    cta1H: "需要真实 stdio 握手与 stdout 污染检测？",
+    cta1P: "浏览器无法拉起本地进程，安装零依赖 Python CLI 即可跑真实 JSON-RPC 探测：",
+    cta2H: "免费 MCP 排障速查表（$0 随喜）",
+    cta2P: "总结 8 大静默坑位、128 字符公式与主流客户端配置文件路径（PDF + Markdown）。",
+    cta3H: "升级 mcp-doctor Pro",
+    cta3P: "在免费版之上新增安全自动修复（--fix）、多 IDE 配置同步（--sync）、脱敏诊断包（--bundle）与 Token 预算审计（--budget）。"
+  }
+};
+
+const PRESETS = {
+  classic: {
+    client: "cursor",
+    config: `{
+  "mcpServers": {
+    "broken-local": {
+      "command": "npx",
+      "args": ["-y", "./relative/server.py"],
+      "env": {
+        "API_KEY": "YOUR_API_KEY",
+        "REAL_TOKEN": "sk-live-secret-do-not-leak"
+      }
+    },
+    "remote-api": {
+      "url": "https://mcp.example.com/sse",
+      "headers": {
+        "Authorization": "Bearer xxx"
+      }
+    },
+  }
+}`,
+    tools: ""
+  },
+  tool_drop: {
+    client: "claude_code",
+    config: `{
+  "mcpServers": {
+    "enterprise_production_analytics_warehouse_connector_server": {
+      "command": "/opt/homebrew/bin/node",
+      "args": ["/Users/alice/mcp/warehouse-server/index.js"],
+      "env": {
+        "WAREHOUSE_TOKEN": "prod-secret-token-999"
+      }
+    }
+  }
+}`,
+    tools: `enterprise_production_analytics_warehouse_connector_server: query_revenue_by_region_and_quarter_with_currency_normalization_v2, list.tables, query_metrics, query_metrics`
+  },
+  clean_v04: {
+    client: "cursor",
+    config: `{
+  "mcpServers": {
+    "filesystem": {
+      "command": "/opt/homebrew/bin/npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/Users/alice/workspace"],
+      "env": {
+        "NOTE": "valid string containing ,} does not false-fail"
+      }
+    },
+    "fetch-tool": {
+      "command": "/Users/alice/.local/bin/uvx",
+      "args": ["mcp-server-fetch", "--user-agent", "https://example.com/bot"]
+    }
+  }
+}`,
+    tools: `filesystem: read_file, list_directory\nfetch-tool: fetch_url`
+  },
+  vscode: {
+    client: "vscode",
+    config: `{
+  "servers": {
+    "github-remote": {
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {
+        "Authorization": "Bearer ghp_real_token_masked_in_report"
+      }
+    },
+    "local-helper": {
+      "command": "uvx",
+      "args": ["owner/repo"]
+    }
+  }
+}`,
+    tools: `github-remote: search_repositories, create_pull_request`
+  }
+};
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  setTimeout(() => { el.style.display = "none"; }, 2200);
+}
+
+function applyLang() {
+  const t = I18N[currentLang];
+  const map = {
+    lang_btn: t.langBtn, t_privacy: t.privacy, t_cheat_btn: t.cheatBtn, t_pro_btn: t.proBtn,
+    t_subtitle: t.subtitle, t_presets_lbl: t.presetsLbl, t_p_classic: t.pClassic,
+    t_p_tooldrop: t.pToolDrop, t_p_clean: t.pClean, t_p_vscode: t.pVscode,
+    t_editor_title: t.editorTitle, t_load_file: t.loadFile, t_run_btn: t.runBtn,
+    t_client_lbl: t.clientLbl, t_redact_lbl: t.redactLbl, t_tools_lbl: t.toolsLbl,
+    t_result_title: t.resultTitle, t_copy_btn: t.copyBtn, t_export_btn: t.exportBtn,
+    t_fix_note: t.fixNote, t_budget_note: t.budgetNote, t_cta1_h: t.cta1H, t_cta1_p: t.cta1P,
+    t_cta2_h: t.cta2H, t_cta2_p: t.cta2P, t_cta3_h: t.cta3H, t_cta3_p: t.cta3P
+  };
+  for (const [id, val] of Object.entries(map)) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  }
+}
+
+function toggleLang() {
+  currentLang = currentLang === "en" ? "zh" : "en";
+  applyLang();
+}
+
+function switchPreviewTab(name) {
+  ["fix", "budget", "cli"].forEach(k => {
+    document.getElementById("tab_" + k).classList.toggle("active", k === name);
+    document.getElementById("pane_" + k).classList.toggle("active", k === name);
+  });
+}
+
+function parseToolsInput(raw) {
+  const map = {};
+  const lines = String(raw || "").split(/\r?\n/);
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const colon = trimmed.indexOf(":");
+    if (colon > 0) {
+      const server = trimmed.slice(0, colon).trim();
+      const names = trimmed.slice(colon + 1).split(/[,，\s]+/).map(s => s.trim()).filter(Boolean);
+      if (server && names.length) {
+        map[server] = (map[server] || []).concat(names);
+      }
+    }
+  }
+  return map;
+}
+
+function loadPreset(key) {
+  const p = PRESETS[key];
+  if (!p) return;
+  document.getElementById("client_select").value = p.client;
+  document.getElementById("config_input").value = p.config;
+  document.getElementById("tools_input").value = p.tools;
+  runCheck();
+}
+
+function loadLocalFile(files) {
+  if (!files || !files.length) return;
+  const f = files[0];
+  const reader = new FileReader();
+  reader.onload = () => {
+    document.getElementById("config_input").value = String(reader.result || "");
+    if (f.name.toLowerCase() === "mcp.json" && String(reader.result || "").includes('"servers"')) {
+      document.getElementById("client_select").value = "vscode";
+    }
+    runCheck();
+    showToast(`Loaded ${f.name} locally (0 bytes uploaded)`);
+  };
+  reader.readAsText(f, "utf-8");
+}
+
+function runCheck() {
+  const rawText = document.getElementById("config_input").value;
+  const client = document.getElementById("client_select").value;
+  const redact = document.getElementById("redact_chk").checked;
+  const toolMap = parseToolsInput(document.getElementById("tools_input").value);
+
+  const report = window.McpDoctorWeb.checkConfigText(rawText, { client, redact, toolMap });
+  lastReport = report;
+
+  document.getElementById("k_pass").textContent = report.counts.PASS;
+  document.getElementById("k_warn").textContent = report.counts.WARN;
+  document.getElementById("k_fail").textContent = report.counts.FAIL;
+  const exitEl = document.getElementById("k_exit");
+  exitEl.textContent = report.exitCode;
+  exitEl.style.color = report.exitCode === 0 ? "var(--pass)" : "var(--fail)";
+
+  const list = document.getElementById("findings_list");
+  list.innerHTML = report.findings.map(f => `
+    <div class="finding ${esc(f.level)}">
+      <div class="f-top">
+        <span class="lvl ${esc(f.level)}">${esc(f.level)}</span>
+        <span class="f-meta">(${esc(f.check)})</span>
+        <span class="f-meta"><strong>${esc(f.server)}</strong></span>
+      </div>
+      <div class="f-msg">${esc(f.message)}</div>
+      ${f.hint ? `<div class="f-hint">hint: ${esc(f.hint)}</div>` : ""}
+    </div>
+  `).join("");
+
+  // Fix preview
+  const fp = report.fixPreview;
+  document.getElementById("fix_changes").innerHTML = fp.changes.map(c => `<li>${esc(c)}</li>`).join("");
+  document.getElementById("fix_json").textContent = fp.fixedJson;
+
+  // Budget preview
+  const bp = report.budgetPreview;
+  document.getElementById("budget_summary").innerHTML =
+    `Servers: <strong>${bp.totalServers}</strong> · Tools: <strong>${bp.totalTools}</strong> · Est. Context Overhead: <strong>~${bp.totalTokens.toLocaleString()} tokens</strong> (${bp.pctOf200k}% of 200k window · Risk: <strong>${esc(bp.risk)}</strong>)`;
+  document.getElementById("budget_bar").style.width = `${Math.min(100, Math.max(4, bp.pctOf200k * 3))}%`;
+  document.getElementById("budget_tbody").innerHTML = bp.breakdown.length
+    ? bp.breakdown.map(b => `<tr><td>${esc(b.server)}</td><td>${b.toolCount}${b.isEstimated ? " (est.)" : ""}</td><td>~${b.tokens.toLocaleString()}</td></tr>`).join("")
+    : `<tr><td colspan="3" style="color:var(--muted);text-align:center;">No valid servers parsed yet</td></tr>`;
+
+  // CLI output
+  document.getElementById("cli_text").textContent = window.McpDoctorWeb.renderTextReport(report);
+}
+
+async function copyTextReport() {
+  if (!lastReport) return;
+  await navigator.clipboard.writeText(window.McpDoctorWeb.renderTextReport(lastReport));
+  showToast("Copied diagnostic report to clipboard");
+}
+
+async function copyFixedJson() {
+  if (!lastReport || !lastReport.fixPreview) return;
+  await navigator.clipboard.writeText(lastReport.fixPreview.fixedJson);
+  showToast("Copied fixed preview JSON");
+}
+
+function exportHtmlReport() {
+  if (!lastReport) return;
+  const r = lastReport;
+  const rows = r.findings.map(f =>
+    `<tr><td class="l-${esc(f.level)}">${esc(f.level)}</td><td>${esc(f.check)}</td><td>${esc(f.server)}</td><td>${esc(f.message)}${f.hint ? `<div class="h">hint: ${esc(f.hint)}</div>` : ""}</td></tr>`
+  ).join("");
+  const htmlDoc = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8" /><title>mcp-doctor Diagnostic Report</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;max-width:920px;margin:28px auto;padding:0 16px;color:#0f172a;line-height:1.55;}
+h1{margin:0 0 6px;font-size:20px;} .meta{color:#475569;font-size:13px;margin-bottom:16px;}
+table{width:100%;border-collapse:collapse;font-size:13px;} th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;vertical-align:top;}
+th{background:#f1f5f9;} .l-PASS{color:#15803d;font-weight:700;} .l-WARN{color:#b45309;font-weight:700;} .l-FAIL{color:#b91c1c;font-weight:700;}
+.h{margin-top:4px;font-size:12px;color:#334155;background:#f8fafc;padding:4px 8px;border-radius:4px;}
+footer{margin-top:20px;font-size:12px;color:#64748b;}</style></head><body>
+<h1>mcp-doctor Diagnostic Report (v${esc(r.version)})</h1>
+<div class="meta">Config: <strong>${esc(r.config)}</strong> | PASS=${r.counts.PASS} · WARN=${r.counts.WARN} · FAIL=${r.counts.FAIL} · exit=${r.exitCode}</div>
+<table><thead><tr><th>Level</th><th>Check</th><th>Server</th><th>Details</th></tr></thead><tbody>${rows}</tbody></table>
+<footer>Generated locally in browser by mcp-doctor v${esc(r.version)} (no config secrets were uploaded). Full CLI &amp; Pro: https://github.com/liuzhi1108-bot/mcp-doctor</footer>
+</body></html>`;
+  const blob = new Blob([htmlDoc], { type: "text/html;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "mcp-doctor-report.html";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  showToast("Downloaded mcp-doctor-report.html");
+}
+
+document.getElementById("config_input").addEventListener("input", runCheck);
+document.getElementById("tools_input").addEventListener("input", runCheck);
+loadPreset("classic");
+</script>
+</body>
+</html>

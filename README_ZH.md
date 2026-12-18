@@ -89,6 +89,7 @@ Summary: PASS=1 WARN=3 FAIL=3 exit=1
 
 ## 延伸资源
 
+- 浏览器零安装在线体验（纯前端离线运行，数据不出浏览器）：本地打开 [`docs/index.html`](docs/index.html) 或在 GitHub Pages 启用 `/docs` 目录发布
 - 免费速查表（PDF + Markdown，$0 随喜）：[MCP Troubleshooting Cheat Sheet](https://dagenuity.gumroad.com/l/rzjkeu) —— 8 大坑位速查、128 字符公式、四大客户端配置文件路径
 - Pro 版：[mcp-doctor Pro](https://dagenuity.gumroad.com/l/jpmdx) —— 在免费版之上加 `--fix`（安全自动修复）、`--sync`（多 IDE 同步）、`--bundle`（脱敏导出）和 `--budget`（Token 预算审计）
 

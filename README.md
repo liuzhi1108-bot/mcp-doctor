@@ -7,6 +7,8 @@ A zero-dependency Python CLI that diagnoses broken [Model Context Protocol (MCP)
 
 > Need auto-fix, multi-IDE sync and token budget audits? mcp-doctor Pro adds `--fix`, `--sync`, `--bundle` and `--budget` on top of everything here.
 > See the [Pro listing](https://dagenuity.gumroad.com/l/jpmdx) for the Free vs Pro comparison.
+>
+> **Try in your browser (zero install, 100% offline):** open [`docs/index.html`](docs/index.html) locally or publish `/docs` on GitHub Pages (`https://liuzhi1108-bot.github.io/mcp-doctor/`).
 
 ## What's New in v0.4.0
 
