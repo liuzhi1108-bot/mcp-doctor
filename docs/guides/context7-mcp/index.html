@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix Context7 MCP &quot;spawn npx ENOENT&quot; in Cursor &amp; Claude Desktop</title>
+  <meta name="description" content="Resolve spawn npx ENOENT when installing @upstash/context7-mcp in Cursor or Claude Desktop with NVM, Volta, or Homebrew absolute npx paths." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/context7-mcp/" />
+  <meta property="og:title" content="Fix Context7 MCP &quot;spawn npx ENOENT&quot; in Cursor &amp; Claude Desktop" />
+  <meta property="og:description" content="Resolve spawn npx ENOENT when installing @upstash/context7-mcp in Cursor or Claude Desktop with NVM, Volta, or Homebrew absolute npx paths." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/context7-mcp/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "ENOENT ($PATH Trap)", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/spawn-npx-enoent/"}, {"@type": "ListItem", "position": 3, "name": "Fix Context7 MCP (@upstash/context7-mcp) \"spawn npx ENOENT\" in Cursor", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/context7-mcp/"}]}, {"@type": "TechArticle", "headline": "Fix Context7 MCP (@upstash/context7-mcp) \"spawn npx ENOENT\" in Cursor", "description": "Resolve spawn npx ENOENT when installing @upstash/context7-mcp in Cursor or Claude Desktop with NVM, Volta, or Homebrew absolute npx paths.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/context7-mcp/", "inLanguage": "en"}, {"@type": "SoftwareApplication", "name": "mcp-doctor", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "softwareVersion": "0.4.0", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does Context7 MCP bloat my context window?", "acceptedAnswer": {"@type": "Answer", "text": "No — Context7 is exceptionally lean, registering just 2 tools (~420 schema tokens per turn), making it safe to keep enabled globally across workspaces."}}, {"@type": "Question", "name": "Why does `@upstash/context7-mcp@latest` hang on first launch in Cursor?", "acceptedAnswer": {"@type": "Answer", "text": "Without the `\"-y\"` flag before `@upstash/context7-mcp@latest`, `npx` prompts interactively on stdin (`Need to install the following packages: Ok to proceed? (y)`), deadlocking the non-interactive MCP stdio pipe until timeout."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_05_context7-mcp&amp;utm_content=topbar_cheatsheet" target="_blank" rel="noopener">Free Cheat Sheet ($0)</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_05_context7-mcp&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <a href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a> / <span>Context7 MCP</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix Context7 MCP (@upstash/context7-mcp) &quot;spawn npx ENOENT&quot; in Cursor</h1>
+      <p class="lead">Context7 is one of the first MCP servers frontend developers install for live SDK docs — which makes it the #1 victim of NVM and Volta shell shims missing from Cursor&#x27;s macOS Dock environment.</p>
+      <div class="meta-pills"><span class="badge">Package: @upstash/context7-mcp</span><span class="badge">Tools: 2 (~420 tokens)</span><span class="badge">Trap: NVM/Homebrew GUI PATH</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Validate Your Context7 MCP Config Live (100% Offline in Browser)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('broken')">Load Fault Example</button>
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('fixed')">Load Working Fix</button>
+          <button class="btn btn-sm btn-primary" type="button" onclick="runPageDiagnosis()">Run Diagnosis</button>
+        </div>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Pre-filled fault: Official copy-pasted <code>&quot;command&quot;: &quot;npx&quot;</code> with <code>@upstash/context7-mcp@latest</code> failing on NVM/Volta macOS setups because Cursor&#x27;s GUI process lacks <code>~/.nvm</code> and <code>/opt/homebrew/bin</code> in <code>$PATH</code>. Paste your own config below — tokens never leave your browser.</p>
+
+      <div class="checker-grid" style="margin-bottom:0;">
+        <div>
+          <div class="controls">
+            <select id="client_select" aria-label="MCP Client" onchange="runPageDiagnosis()">
+              <option value="cursor" selected>Cursor (~/.cursor/mcp.json)</option><option value="claude_desktop">Claude Desktop (~/Library/Application Support/Claude/claude_desktop_config.json)</option><option value="claude_code">Claude Code (.mcp.json / ~/.claude.json)</option><option value="vscode">VS Code (.vscode/mcp.json (&quot;servers&quot;))</option><option value="windsurf">Windsurf (~/.codeium/windsurf/mcp_config.json)</option><option value="antigravity">Antigravity (~/.gemini/config/mcp_config.json)</option>
+            </select>
+          </div>
+          <textarea id="config_input" spellcheck="false" aria-label="MCP JSON Config"></textarea>
+          <label class="sub-lbl" for="tools_input">Optional tools/list check (60 / 64 / 128-char limits · server_key: tool1, tool2)</label>
+          <textarea id="tools_input" spellcheck="false"></textarea>
+        </div>
+
+        <div>
+          <div class="kpi-row">
+            <div class="kpi"><div class="n" id="k_pass" style="color:var(--pass);">0</div><div class="t">PASS</div></div>
+            <div class="kpi"><div class="n" id="k_warn" style="color:var(--warn);">0</div><div class="t">WARN</div></div>
+            <div class="kpi"><div class="n" id="k_fail" style="color:var(--fail);">0</div><div class="t">FAIL</div></div>
+            <div class="kpi"><div class="n" id="k_exit">0</div><div class="t">EXIT</div></div>
+          </div>
+          <div class="findings" id="findings_list"></div>
+
+          <div class="tabs">
+            <button class="tab active" id="tab_fix" type="button" onclick="switchTab('fix')">Pro Preview: --fix</button>
+            <button class="tab" id="tab_budget" type="button" onclick="switchTab('budget')">Pro Preview: --budget</button>
+          </div>
+          <div id="pane_fix" class="tab-pane active">
+            <pre class="codebox" id="fix_json" style="max-height:175px;"></pre>
+          </div>
+          <div id="pane_budget" class="tab-pane">
+            <pre class="codebox" id="budget_box"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Broken vs. Production-Safe Context7 MCP JSON</h2>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>✗ Broken Config (Context7 NVM/Volta ENOENT)</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;context7&quot;: {
+      &quot;command&quot;: &quot;npx&quot;,
+      &quot;args&quot;: [&quot;-y&quot;, &quot;@upstash/context7-mcp@latest&quot;]
+    }
+  }
+}</pre>
+        </div>
+        <div class="compare-col good">
+          <h3>✓ Verified Working Config</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;context7&quot;: {
+      &quot;command&quot;: &quot;/opt/homebrew/bin/npx&quot;,
+      &quot;args&quot;: [&quot;-y&quot;, &quot;@upstash/context7-mcp@latest&quot;]
+    }
+  }
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>3. Technical Root Cause &amp; Step-by-Step Fix</h2>
+      </div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">Because <code>@upstash/context7-mcp</code> requires zero API keys out of the box and only exposes two lightweight tools (<code>resolve-library-id</code> and <code>get-library-docs</code>), 95% of Context7 startup failures come down to Node runtime discovery rather than authentication.</p><p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">Note that scoped npm arguments like <code>@upstash/context7-mcp@latest</code> contain a <code>/</code> character; older linters mistakenly flagged <code>@scope/pkg</code> as a relative file path, whereas <code>mcp-doctor v0.4.0</code> recognizes scoped npm specifiers with zero false positives while still catching the bare <code>npx</code> GUI <code>$PATH</code> hazard.</p>
+      <ol class="steps-list">
+        <li>Run <code>which npx</code> in your terminal to find whether Node was installed via Homebrew (<code>/opt/homebrew/bin/npx</code>), NVM (<code>~/.nvm/versions/node/&lt;ver&gt;/bin/npx</code>), or Volta (<code>~/.volta/bin/npx</code>).</li><li>Put that exact absolute path in <code>&quot;command&quot;</code> inside <code>~/.cursor/mcp.json</code> and keep <code>[&quot;-y&quot;, &quot;@upstash/context7-mcp@latest&quot;]</code> in <code>&quot;args&quot;</code>.</li><li>If you add an optional <code>CONTEXT7_API_KEY</code> for higher rate limits later, ensure it is a real key rather than a placeholder.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>4. Catch Live stdio Crashes &amp; Auto-Fix Across All Your IDEs</h2>
+      </div>
+      <div class="cta-grid">
+        <div class="cta-card">
+          <div>
+            <h3>Step A — Free Active stdio &amp; HTTP Probe (CLI)</h3>
+            <p>Browser sandboxes cannot spawn local child processes to catch stdout JSON-RPC corruption or live TCP/TLS failures. Run the zero-dependency Python CLI:</p>
+            <code class="cmd-pill">git clone https://github.com/liuzhi1108-bot/mcp-doctor.git &amp;&amp; cd mcp-doctor &amp;&amp; pip install -e . &amp;&amp; mcp-doctor --probe</code>
+          </div>
+          <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">GitHub CLI (MIT Free) →</a>
+        </div>
+
+        <div class="cta-card">
+          <div>
+            <h3>Step B — Free MCP Troubleshooting Cheat Sheet ($0)</h3>
+            <p>Grab the 1-page PDF + Markdown quick reference: 8 silent MCP traps, client config file locations, and the 60/64/128-character tool prefix formula.</p>
+          </div>
+          <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_05_context7-mcp&amp;utm_content=funnel_cheatsheet" target="_blank" rel="noopener">Download Free Cheat Sheet ($0) →</a>
+        </div>
+
+        <div class="cta-card pro">
+          <div>
+            <h3>Step C — Automate with mcp-doctor Pro (--fix &amp; --sync)</h3>
+            <p>Installed Context7 in Cursor and now want it working in Claude Desktop, Windsurf, and VS Code too? <code>mcp-doctor Pro --fix --sync</code> resolves your local Node binary path once and syncs it everywhere.</p>
+            <code class="cmd-pill">mcp-doctor --fix --sync --budget</code>
+          </div>
+          <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_05_context7-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">Compare Free vs Pro →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>5. Frequently Asked Questions (Context7 MCP)</h2>
+      </div>
+      <div class="faq-item"><h3>Does Context7 MCP bloat my context window?</h3><p>No — Context7 is exceptionally lean, registering just 2 tools (~420 schema tokens per turn), making it safe to keep enabled globally across workspaces.</p></div><div class="faq-item"><h3>Why does `@upstash/context7-mcp@latest` hang on first launch in Cursor?</h3><p>Without the <code>&quot;-y&quot;</code> flag before <code>@upstash/context7-mcp@latest</code>, <code>npx</code> prompts interactively on stdin (<code>Need to install the following packages: Ok to proceed? (y)</code>), deadlocking the non-interactive MCP stdio pipe until timeout.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Related MCP Troubleshooting Guides (Pillar: ENOENT ($PATH Trap))</h2>
+      </div>
+      <div class="link-grid">
+        <a class="guide-link" href="../spawn-npx-enoent/"><strong>Core Architecture Pillar: ENOENT ($PATH Trap)</strong><small>Fix &quot;spawn npx ENOENT&quot; &amp; &quot;spawn uvx ENOENT&quot; Across Cursor and Claude Desktop</small></a>
+        <a class="guide-link" href="../chrome-devtools-mcp/">Chrome DevTools MCP — Chrome DevTools PATH &amp; URL<small>chrome-devtools-mcp@latest</small></a>
+        <a class="guide-link" href="../filesystem-mcp/">Filesystem MCP — Filesystem Relative Path Trap<small>@modelcontextprotocol/server-filesystem</small></a>
+        <a class="guide-link" href="../serena-mcp/">Serena AST MCP — Serena uvx PATH &amp; --project<small>git+https://github.com/oraios/serena</small></a>
+        <a class="guide-link" href="../sentry-mcp/">Sentry MCP Server — Sentry uvx ENOENT &amp; Token<small>mcp-server-sentry</small></a>
+        <a class="guide-link" href="../postgres-mcp/">PostgreSQL MCP Server — Postgres URI &amp; Empty Password<small>@modelcontextprotocol/server-postgres</small></a>
+        <a class="guide-link" href="../linear-mcp/">Linear MCP Server — Linear Remote URL &amp; VS Code Root<small>https://mcp.linear.app/mcp</small></a>
+        <a class="guide-link" href="../figma-mcp/">Figma Dev Mode &amp; Developer MCP — Figma Local HTTP &amp; API Key<small>http://127.0.0.1:3845/mcp / figma-developer-mcp</small></a>
+        <a class="guide-link" href="../firecrawl-mcp/">Firecrawl Scraper MCP — Firecrawl Windows &amp; API Key<small>firecrawl-mcp</small></a>
+        <a class="guide-link" href="../cloudflare-mcp/">Cloudflare Workers &amp; Edge MCP — Cloudflare 28-Tool Budget &amp; Prefix<small>@cloudflare/mcp-server-cloudflare</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../spawn-npx-enoent/">ENOENT Guide</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../windows-cmd-enoent/">Windows cmd /c</a> · <a href="../token-budget-silent-tool-drop/">Token Budget</a> · <a href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_05_context7-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">mcp-doctor Pro</a></span>
+    </footer>
+  </main>
+
+  <script>window.PAGE_PRESETS = {"broken": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"context7\": {\n      \"command\": \"npx\",\n      \"args\": [\"-y\", \"@upstash/context7-mcp@latest\"]\n    }\n  }\n}", "tools": ""}, "fixed": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"context7\": {\n      \"command\": \"/opt/homebrew/bin/npx\",\n      \"args\": [\"-y\", \"@upstash/context7-mcp@latest\"]\n    }\n  }\n}", "tools": "context7: resolve-library-id, get-library-docs"}};</script>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>

@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix Filesystem MCP (@modelcontextprotocol/server-filesystem) Path &amp; ENOENT Errors</title>
+  <meta name="description" content="Why @modelcontextprotocol/server-filesystem crashes on ./ relative directories or ~ unexpanded tildes in Claude Desktop &amp; Cursor, with offline JSON validation." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/filesystem-mcp/" />
+  <meta property="og:title" content="Fix Filesystem MCP (@modelcontextprotocol/server-filesystem) Path &amp; ENOENT Errors" />
+  <meta property="og:description" content="Why @modelcontextprotocol/server-filesystem crashes on ./ relative directories or ~ unexpanded tildes in Claude Desktop &amp; Cursor, with offline JSON validation." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/filesystem-mcp/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "ENOENT ($PATH Trap)", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/spawn-npx-enoent/"}, {"@type": "ListItem", "position": 3, "name": "Fix Filesystem MCP Relative Directory Crashes & \"spawn npx ENOENT\"", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/filesystem-mcp/"}]}, {"@type": "TechArticle", "headline": "Fix Filesystem MCP Relative Directory Crashes & \"spawn npx ENOENT\"", "description": "Why @modelcontextprotocol/server-filesystem crashes on ./ relative directories or ~ unexpanded tildes in Claude Desktop & Cursor, with offline JSON validation.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/filesystem-mcp/", "inLanguage": "en"}, {"@type": "SoftwareApplication", "name": "mcp-doctor", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "softwareVersion": "0.4.0", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does `~` expand automatically inside MCP JSON `args`?", "acceptedAnswer": {"@type": "Answer", "text": "Do not rely on `~` expansion: JSON arguments are passed directly as raw `argv` strings without Bash/Zsh tilde expansion unless the specific server explicitly handles `~` in code. Always prefer `/Users/<you>/...`."}}, {"@type": "Question", "name": "Do I even need `server-filesystem` inside Cursor or Claude Code?", "acceptedAnswer": {"@type": "Answer", "text": "Claude Desktop needs it for local file access, whereas Cursor and Claude Code already have built-in workspace file tools. Removing redundant `server-filesystem` entries from Cursor saves ~2,300 context tokens per turn."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_10_filesystem-mcp&amp;utm_content=topbar_cheatsheet" target="_blank" rel="noopener">Free Cheat Sheet ($0)</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_10_filesystem-mcp&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <a href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a> / <span>Filesystem MCP</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix Filesystem MCP Relative Directory Crashes &amp; &quot;spawn npx ENOENT&quot;</h1>
+      <p class="lead">The official @modelcontextprotocol/server-filesystem package validates every allowed root folder at boot. Passing ./src or ./projects works in a terminal test, then fails silently inside GUI apps whose working directory is /.</p>
+      <div class="meta-pills"><span class="badge">Package: @modelcontextprotocol/server-filesystem</span><span class="badge">Trap: GUI cwd=/ Relative Args</span><span class="badge">Tools: ~11 (~2.3k tokens)</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Validate Your Filesystem MCP Config Live (100% Offline in Browser)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('broken')">Load Fault Example</button>
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('fixed')">Load Working Fix</button>
+          <button class="btn btn-sm btn-primary" type="button" onclick="runPageDiagnosis()">Run Diagnosis</button>
+        </div>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Pre-filled fault: Relative directory argument <code>&quot;./projects&quot;</code> combined with bare <code>&quot;npx&quot;</code> — resolving against <code>/</code> (<code>ENOENT: no such file or directory, stat &#x27;/projects&#x27;</code>) when spawned by Claude Desktop or Cursor. Paste your own config below — tokens never leave your browser.</p>
+
+      <div class="checker-grid" style="margin-bottom:0;">
+        <div>
+          <div class="controls">
+            <select id="client_select" aria-label="MCP Client" onchange="runPageDiagnosis()">
+              <option value="cursor">Cursor (~/.cursor/mcp.json)</option><option value="claude_desktop" selected>Claude Desktop (~/Library/Application Support/Claude/claude_desktop_config.json)</option><option value="claude_code">Claude Code (.mcp.json / ~/.claude.json)</option><option value="vscode">VS Code (.vscode/mcp.json (&quot;servers&quot;))</option><option value="windsurf">Windsurf (~/.codeium/windsurf/mcp_config.json)</option><option value="antigravity">Antigravity (~/.gemini/config/mcp_config.json)</option>
+            </select>
+          </div>
+          <textarea id="config_input" spellcheck="false" aria-label="MCP JSON Config"></textarea>
+          <label class="sub-lbl" for="tools_input">Optional tools/list check (60 / 64 / 128-char limits · server_key: tool1, tool2)</label>
+          <textarea id="tools_input" spellcheck="false"></textarea>
+        </div>
+
+        <div>
+          <div class="kpi-row">
+            <div class="kpi"><div class="n" id="k_pass" style="color:var(--pass);">0</div><div class="t">PASS</div></div>
+            <div class="kpi"><div class="n" id="k_warn" style="color:var(--warn);">0</div><div class="t">WARN</div></div>
+            <div class="kpi"><div class="n" id="k_fail" style="color:var(--fail);">0</div><div class="t">FAIL</div></div>
+            <div class="kpi"><div class="n" id="k_exit">0</div><div class="t">EXIT</div></div>
+          </div>
+          <div class="findings" id="findings_list"></div>
+
+          <div class="tabs">
+            <button class="tab active" id="tab_fix" type="button" onclick="switchTab('fix')">Pro Preview: --fix</button>
+            <button class="tab" id="tab_budget" type="button" onclick="switchTab('budget')">Pro Preview: --budget</button>
+          </div>
+          <div id="pane_fix" class="tab-pane active">
+            <pre class="codebox" id="fix_json" style="max-height:175px;"></pre>
+          </div>
+          <div id="pane_budget" class="tab-pane">
+            <pre class="codebox" id="budget_box"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Broken vs. Production-Safe Filesystem MCP JSON</h2>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>✗ Broken Config (Filesystem Relative Path Trap)</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;filesystem&quot;: {
+      &quot;command&quot;: &quot;npx&quot;,
+      &quot;args&quot;: [
+        &quot;-y&quot;,
+        &quot;@modelcontextprotocol/server-filesystem&quot;,
+        &quot;./projects&quot;
+      ]
+    }
+  }
+}</pre>
+        </div>
+        <div class="compare-col good">
+          <h3>✓ Verified Working Config</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;filesystem&quot;: {
+      &quot;command&quot;: &quot;/opt/homebrew/bin/npx&quot;,
+      &quot;args&quot;: [
+        &quot;-y&quot;,
+        &quot;@modelcontextprotocol/server-filesystem&quot;,
+        &quot;/Users/dev/projects&quot;
+      ]
+    }
+  }
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>3. Technical Root Cause &amp; Step-by-Step Fix</h2>
+      </div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;"><code>@modelcontextprotocol/server-filesystem</code> requires one or more allowed directory arguments and runs <code>fs.stat()</code> on startup. Because <code>spawn()</code> without a shell does NOT expand <code>~</code> on all platforms and GUI apps do NOT set <code>cwd</code> to your home directory, both <code>&quot;./projects&quot;</code> and unexpanded paths fail immediately.</p><p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">On Windows, pasting <code>C:\Users\dev\projects</code> with single backslashes inside <code>claude_desktop_config.json</code> causes a fatal JSON syntax error (<code>Invalid Unicode escape \U</code> or mangled escapes) before the server is even launched.</p>
+      <ol class="steps-list">
+        <li>Replace every relative folder (<code>./</code>, <code>../</code>) or bare <code>~</code> in <code>&quot;args&quot;</code> with a full OS path such as <code>&quot;/Users/yourname/projects&quot;</code> (macOS) or <code>&quot;C:\\Users\\yourname\\projects&quot;</code> (Windows).</li><li>Ensure every listed directory actually exists on disk — a single deleted project path in the arguments array causes the entire filesystem server to exit on boot.</li><li>Pin <code>/opt/homebrew/bin/npx</code> (macOS) or <code>C:\\Windows\\System32\\cmd.exe</code> <code>/c npx</code> (Windows) in <code>&quot;command&quot;</code>.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>4. Catch Live stdio Crashes &amp; Auto-Fix Across All Your IDEs</h2>
+      </div>
+      <div class="cta-grid">
+        <div class="cta-card">
+          <div>
+            <h3>Step A — Free Active stdio &amp; HTTP Probe (CLI)</h3>
+            <p>Browser sandboxes cannot spawn local child processes to catch stdout JSON-RPC corruption or live TCP/TLS failures. Run the zero-dependency Python CLI:</p>
+            <code class="cmd-pill">git clone https://github.com/liuzhi1108-bot/mcp-doctor.git &amp;&amp; cd mcp-doctor &amp;&amp; pip install -e . &amp;&amp; mcp-doctor --probe</code>
+          </div>
+          <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">GitHub CLI (MIT Free) →</a>
+        </div>
+
+        <div class="cta-card">
+          <div>
+            <h3>Step B — Free MCP Troubleshooting Cheat Sheet ($0)</h3>
+            <p>Grab the 1-page PDF + Markdown quick reference: 8 silent MCP traps, client config file locations, and the 60/64/128-character tool prefix formula.</p>
+          </div>
+          <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_10_filesystem-mcp&amp;utm_content=funnel_cheatsheet" target="_blank" rel="noopener">Download Free Cheat Sheet ($0) →</a>
+        </div>
+
+        <div class="cta-card pro">
+          <div>
+            <h3>Step C — Automate with mcp-doctor Pro (--fix &amp; --probe)</h3>
+            <p>Run <code>mcp-doctor --probe</code> to verify <code>@modelcontextprotocol/server-filesystem</code> actually completes <code>initialize</code> and <code>tools/list</code> against your allowed directories, or <code>--fix</code> to pin runtime binaries automatically.</p>
+            <code class="cmd-pill">mcp-doctor --fix --sync --budget</code>
+          </div>
+          <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_10_filesystem-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">Compare Free vs Pro →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>5. Frequently Asked Questions (Filesystem MCP)</h2>
+      </div>
+      <div class="faq-item"><h3>Does `~` expand automatically inside MCP JSON `args`?</h3><p>Do not rely on <code>~</code> expansion: JSON arguments are passed directly as raw <code>argv</code> strings without Bash/Zsh tilde expansion unless the specific server explicitly handles <code>~</code> in code. Always prefer <code>/Users/&lt;you&gt;/...</code>.</p></div><div class="faq-item"><h3>Do I even need `server-filesystem` inside Cursor or Claude Code?</h3><p>Claude Desktop needs it for local file access, whereas Cursor and Claude Code already have built-in workspace file tools. Removing redundant <code>server-filesystem</code> entries from Cursor saves ~2,300 context tokens per turn.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Related MCP Troubleshooting Guides (Pillar: ENOENT ($PATH Trap))</h2>
+      </div>
+      <div class="link-grid">
+        <a class="guide-link" href="../spawn-npx-enoent/"><strong>Core Architecture Pillar: ENOENT ($PATH Trap)</strong><small>Fix &quot;spawn npx ENOENT&quot; &amp; &quot;spawn uvx ENOENT&quot; Across Cursor and Claude Desktop</small></a>
+        <a class="guide-link" href="../context7-mcp/">Context7 MCP — Context7 NVM/Volta ENOENT<small>@upstash/context7-mcp@latest</small></a>
+        <a class="guide-link" href="../chrome-devtools-mcp/">Chrome DevTools MCP — Chrome DevTools PATH &amp; URL<small>chrome-devtools-mcp@latest</small></a>
+        <a class="guide-link" href="../serena-mcp/">Serena AST MCP — Serena uvx PATH &amp; --project<small>git+https://github.com/oraios/serena</small></a>
+        <a class="guide-link" href="../sentry-mcp/">Sentry MCP Server — Sentry uvx ENOENT &amp; Token<small>mcp-server-sentry</small></a>
+        <a class="guide-link" href="../slack-mcp/">Slack MCP Server — Slack Bot Token &amp; Empty Team ID<small>@modelcontextprotocol/server-slack</small></a>
+        <a class="guide-link" href="../aws-mcp/">AWS Labs MCP Server — AWS uvx PATH, Profile &amp; 64-Char Drop<small>awslabs.core-mcp-server@latest</small></a>
+        <a class="guide-link" href="../github-mcp-server/">GitHub MCP Server — GitHub PAT &amp; -32000 Crash<small>@modelcontextprotocol/server-github</small></a>
+        <a class="guide-link" href="../playwright-mcp/">Playwright MCP — Playwright Windows cmd /c<small>@playwright/mcp@latest</small></a>
+        <a class="guide-link" href="../supabase-mcp/">Supabase MCP — Supabase 60-Char Drop &amp; PAT<small>@supabase/mcp-server-supabase@latest</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../spawn-npx-enoent/">ENOENT Guide</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../windows-cmd-enoent/">Windows cmd /c</a> · <a href="../token-budget-silent-tool-drop/">Token Budget</a> · <a href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_10_filesystem-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">mcp-doctor Pro</a></span>
+    </footer>
+  </main>
+
+  <script>window.PAGE_PRESETS = {"broken": {"client": "claude_desktop", "config": "{\n  \"mcpServers\": {\n    \"filesystem\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@modelcontextprotocol/server-filesystem\",\n        \"./projects\"\n      ]\n    }\n  }\n}", "tools": ""}, "fixed": {"client": "claude_desktop", "config": "{\n  \"mcpServers\": {\n    \"filesystem\": {\n      \"command\": \"/opt/homebrew/bin/npx\",\n      \"args\": [\n        \"-y\",\n        \"@modelcontextprotocol/server-filesystem\",\n        \"/Users/dev/projects\"\n      ]\n    }\n  }\n}", "tools": "filesystem: read_file, read_multiple_files, write_file, edit_file, list_directory, search_files"}};</script>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>

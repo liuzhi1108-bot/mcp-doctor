@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix Supabase MCP Missing Tools (60-Char Limit) &amp; SUPABASE_ACCESS_TOKEN</title>
+  <meta name="description" content="Fix missing @supabase/mcp-server-supabase tools in Cursor &amp; Claude caused by long project server keys, move --access-token out of args, and cut token bloat." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/supabase-mcp/" />
+  <meta property="og:title" content="Fix Supabase MCP Missing Tools (60-Char Limit) &amp; SUPABASE_ACCESS_TOKEN" />
+  <meta property="og:description" content="Fix missing @supabase/mcp-server-supabase tools in Cursor &amp; Claude caused by long project server keys, move --access-token out of args, and cut token bloat." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/supabase-mcp/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "60/64/128 Limit & Tokens", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/token-budget-silent-tool-drop/"}, {"@type": "ListItem", "position": 3, "name": "Fix Supabase MCP Silently Dropped Tools & Secure SUPABASE_ACCESS_TOKEN", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/supabase-mcp/"}]}, {"@type": "TechArticle", "headline": "Fix Supabase MCP Silently Dropped Tools & Secure SUPABASE_ACCESS_TOKEN", "description": "Fix missing @supabase/mcp-server-supabase tools in Cursor & Claude caused by long project server keys, move --access-token out of args, and cut token bloat.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/supabase-mcp/", "inLanguage": "en"}, {"@type": "SoftwareApplication", "name": "mcp-doctor", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "softwareVersion": "0.4.0", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is `--access-token` in args or `SUPABASE_ACCESS_TOKEN` in env better?", "acceptedAnswer": {"@type": "Answer", "text": "`SUPABASE_ACCESS_TOKEN` in `env` is safer because CLI arguments appear in OS process tables (`ps aux`) and unredacted crash logs, whereas `mcp-doctor` automatically masks `env` secrets."}}, {"@type": "Question", "name": "How do I reduce Supabase MCP's context token usage?", "acceptedAnswer": {"@type": "Answer", "text": "Pass `--features=database` (or `--read-only`) in `args` to register only SQL/schema tools instead of all ~21 management endpoints, then verify the savings with `mcp-doctor Pro --budget`."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_08_supabase-mcp&amp;utm_content=topbar_cheatsheet" target="_blank" rel="noopener">Free Cheat Sheet ($0)</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_08_supabase-mcp&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <a href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a> / <span>Supabase MCP</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix Supabase MCP Silently Dropped Tools &amp; Secure SUPABASE_ACCESS_TOKEN</h1>
+      <p class="lead">Developers managing multiple Supabase environments often name keys like supabase_production_ecommerce_backend — pushing tools like generate_typescript_types past Cursor&#x27;s 60-character limit while leaving raw sbp_ tokens exposed in CLI arguments.</p>
+      <div class="meta-pills"><span class="badge">Package: @supabase/mcp-server-supabase</span><span class="badge">Limit: 37 + 25 = 62 &gt; 60 chars</span><span class="badge">Env: SUPABASE_ACCESS_TOKEN</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Validate Your Supabase MCP Config Live (100% Offline in Browser)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('broken')">Load Fault Example</button>
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('fixed')">Load Working Fix</button>
+          <button class="btn btn-sm btn-primary" type="button" onclick="runPageDiagnosis()">Run Diagnosis</button>
+        </div>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Pre-filled fault: 37-character multi-env server key <code>supabase_production_ecommerce_backend</code> + 25-character tool <code>generate_typescript_types</code> (<code>37 + 25 = 62 &gt; 60</code> Cursor limit) AND placeholder <code>SUPABASE_ACCESS_TOKEN</code>. Paste your own config below — tokens never leave your browser.</p>
+
+      <div class="checker-grid" style="margin-bottom:0;">
+        <div>
+          <div class="controls">
+            <select id="client_select" aria-label="MCP Client" onchange="runPageDiagnosis()">
+              <option value="cursor" selected>Cursor (~/.cursor/mcp.json)</option><option value="claude_desktop">Claude Desktop (~/Library/Application Support/Claude/claude_desktop_config.json)</option><option value="claude_code">Claude Code (.mcp.json / ~/.claude.json)</option><option value="vscode">VS Code (.vscode/mcp.json (&quot;servers&quot;))</option><option value="windsurf">Windsurf (~/.codeium/windsurf/mcp_config.json)</option><option value="antigravity">Antigravity (~/.gemini/config/mcp_config.json)</option>
+            </select>
+          </div>
+          <textarea id="config_input" spellcheck="false" aria-label="MCP JSON Config"></textarea>
+          <label class="sub-lbl" for="tools_input">Optional tools/list check (60 / 64 / 128-char limits · server_key: tool1, tool2)</label>
+          <textarea id="tools_input" spellcheck="false"></textarea>
+        </div>
+
+        <div>
+          <div class="kpi-row">
+            <div class="kpi"><div class="n" id="k_pass" style="color:var(--pass);">0</div><div class="t">PASS</div></div>
+            <div class="kpi"><div class="n" id="k_warn" style="color:var(--warn);">0</div><div class="t">WARN</div></div>
+            <div class="kpi"><div class="n" id="k_fail" style="color:var(--fail);">0</div><div class="t">FAIL</div></div>
+            <div class="kpi"><div class="n" id="k_exit">0</div><div class="t">EXIT</div></div>
+          </div>
+          <div class="findings" id="findings_list"></div>
+
+          <div class="tabs">
+            <button class="tab active" id="tab_fix" type="button" onclick="switchTab('fix')">Pro Preview: --fix</button>
+            <button class="tab" id="tab_budget" type="button" onclick="switchTab('budget')">Pro Preview: --budget</button>
+          </div>
+          <div id="pane_fix" class="tab-pane active">
+            <pre class="codebox" id="fix_json" style="max-height:175px;"></pre>
+          </div>
+          <div id="pane_budget" class="tab-pane">
+            <pre class="codebox" id="budget_box"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Broken vs. Production-Safe Supabase MCP JSON</h2>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>✗ Broken Config (Supabase 60-Char Drop &amp; PAT)</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;supabase_production_ecommerce_backend&quot;: {
+      &quot;command&quot;: &quot;/opt/homebrew/bin/npx&quot;,
+      &quot;args&quot;: [&quot;-y&quot;, &quot;@supabase/mcp-server-supabase@latest&quot;, &quot;--read-only&quot;],
+      &quot;env&quot;: {
+        &quot;SUPABASE_ACCESS_TOKEN&quot;: &quot;YOUR_SUPABASE_PAT&quot;
+      }
+    }
+  }
+}</pre>
+        </div>
+        <div class="compare-col good">
+          <h3>✓ Verified Working Config</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;sb-prod&quot;: {
+      &quot;command&quot;: &quot;/opt/homebrew/bin/npx&quot;,
+      &quot;args&quot;: [
+        &quot;-y&quot;,
+        &quot;@supabase/mcp-server-supabase@latest&quot;,
+        &quot;--read-only&quot;,
+        &quot;--project-ref=abcdefghijklmnopqrst&quot;
+      ],
+      &quot;env&quot;: {
+        &quot;SUPABASE_ACCESS_TOKEN&quot;: &quot;sbp_live_personal_access_token&quot;
+      }
+    }
+  }
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>3. Technical Root Cause &amp; Step-by-Step Fix</h2>
+      </div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">Look at the character math: <code>supabase_production_ecommerce_backend</code> is 37 characters, and <code>generate_typescript_types</code> is 25 characters — totaling 62 characters, which immediately trips Cursor&#x27;s 60-character combined threshold (and adding one more word hits Claude&#x27;s 64-character ceiling). Shortening the key to <code>sb-prod</code> (7 chars) drops the combined length to 32 characters.</p><p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">Security &amp; token tip: Prefer <code>env.SUPABASE_ACCESS_TOKEN</code> over passing <code>--access-token &lt;token&gt;</code> in <code>args</code> (process arguments are visible to every local user via <code>ps aux</code>), and add <code>--read-only</code> + <code>--project-ref=&lt;ref&gt;</code> on production databases.</p>
+      <ol class="steps-list">
+        <li>Rename verbose environment keys (<code>supabase_staging_...</code>) to compact 5–8 character keys (<code>sb-dev</code>, <code>sb-prod</code>) in <code>.cursor/mcp.json</code>.</li><li>Move your Personal Access Token (<code>sbp_...</code>) out of <code>&quot;args&quot;</code> and into <code>&quot;env&quot;: { &quot;SUPABASE_ACCESS_TOKEN&quot;: &quot;...&quot; }</code>.</li><li>Scope <code>--features=database,docs</code> if you don&#x27;t need Edge Functions or branching tools, cutting per-turn prompt token overhead almost in half.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>4. Catch Live stdio Crashes &amp; Auto-Fix Across All Your IDEs</h2>
+      </div>
+      <div class="cta-grid">
+        <div class="cta-card">
+          <div>
+            <h3>Step A — Free Active stdio &amp; HTTP Probe (CLI)</h3>
+            <p>Browser sandboxes cannot spawn local child processes to catch stdout JSON-RPC corruption or live TCP/TLS failures. Run the zero-dependency Python CLI:</p>
+            <code class="cmd-pill">git clone https://github.com/liuzhi1108-bot/mcp-doctor.git &amp;&amp; cd mcp-doctor &amp;&amp; pip install -e . &amp;&amp; mcp-doctor --probe</code>
+          </div>
+          <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">GitHub CLI (MIT Free) →</a>
+        </div>
+
+        <div class="cta-card">
+          <div>
+            <h3>Step B — Free MCP Troubleshooting Cheat Sheet ($0)</h3>
+            <p>Grab the 1-page PDF + Markdown quick reference: 8 silent MCP traps, client config file locations, and the 60/64/128-character tool prefix formula.</p>
+          </div>
+          <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_08_supabase-mcp&amp;utm_content=funnel_cheatsheet" target="_blank" rel="noopener">Download Free Cheat Sheet ($0) →</a>
+        </div>
+
+        <div class="cta-card pro">
+          <div>
+            <h3>Step C — Automate with mcp-doctor Pro (--budget &amp; --fix)</h3>
+            <p>Full Supabase MCP loads ~21 database, Edge Function, and branching tools (~4,410 tokens/turn). Audit exact live overhead with <code>mcp-doctor Pro --budget</code> and keep server keys safe across IDEs via <code>--sync</code>.</p>
+            <code class="cmd-pill">mcp-doctor --fix --sync --budget</code>
+          </div>
+          <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_08_supabase-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">Compare Free vs Pro →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>5. Frequently Asked Questions (Supabase MCP)</h2>
+      </div>
+      <div class="faq-item"><h3>Is `--access-token` in args or `SUPABASE_ACCESS_TOKEN` in env better?</h3><p><code>SUPABASE_ACCESS_TOKEN</code> in <code>env</code> is safer because CLI arguments appear in OS process tables (<code>ps aux</code>) and unredacted crash logs, whereas <code>mcp-doctor</code> automatically masks <code>env</code> secrets.</p></div><div class="faq-item"><h3>How do I reduce Supabase MCP&#x27;s context token usage?</h3><p>Pass <code>--features=database</code> (or <code>--read-only</code>) in <code>args</code> to register only SQL/schema tools instead of all ~21 management endpoints, then verify the savings with <code>mcp-doctor Pro --budget</code>.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Related MCP Troubleshooting Guides (Pillar: 60/64/128 Limit &amp; Tokens)</h2>
+      </div>
+      <div class="link-grid">
+        <a class="guide-link" href="../token-budget-silent-tool-drop/"><strong>Core Architecture Pillar: 60/64/128 Limit &amp; Tokens</strong><small>Why MCP Tools Silently Disappear (60 / 64 / 128-Char Limits) &amp; How to Cut Schema Token Bloat</small></a>
+        <a class="guide-link" href="../cloudflare-mcp/">Cloudflare Workers &amp; Edge MCP — Cloudflare 28-Tool Budget &amp; Prefix<small>@cloudflare/mcp-server-cloudflare</small></a>
+        <a class="guide-link" href="../aws-mcp/">AWS Labs MCP Server — AWS uvx PATH, Profile &amp; 64-Char Drop<small>awslabs.core-mcp-server@latest</small></a>
+        <a class="guide-link" href="../postgres-mcp/">PostgreSQL MCP Server — Postgres URI &amp; Empty Password<small>@modelcontextprotocol/server-postgres</small></a>
+        <a class="guide-link" href="../sentry-mcp/">Sentry MCP Server — Sentry uvx ENOENT &amp; Token<small>mcp-server-sentry</small></a>
+        <a class="guide-link" href="../linear-mcp/">Linear MCP Server — Linear Remote URL &amp; VS Code Root<small>https://mcp.linear.app/mcp</small></a>
+        <a class="guide-link" href="../figma-mcp/">Figma Dev Mode &amp; Developer MCP — Figma Local HTTP &amp; API Key<small>http://127.0.0.1:3845/mcp / figma-developer-mcp</small></a>
+        <a class="guide-link" href="../firecrawl-mcp/">Firecrawl Scraper MCP — Firecrawl Windows &amp; API Key<small>firecrawl-mcp</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../spawn-npx-enoent/">ENOENT Guide</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../windows-cmd-enoent/">Windows cmd /c</a> · <a href="../token-budget-silent-tool-drop/">Token Budget</a> · <a href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_08_supabase-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">mcp-doctor Pro</a></span>
+    </footer>
+  </main>
+
+  <script>window.PAGE_PRESETS = {"broken": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"supabase_production_ecommerce_backend\": {\n      \"command\": \"/opt/homebrew/bin/npx\",\n      \"args\": [\"-y\", \"@supabase/mcp-server-supabase@latest\", \"--read-only\"],\n      \"env\": {\n        \"SUPABASE_ACCESS_TOKEN\": \"YOUR_SUPABASE_PAT\"\n      }\n    }\n  }\n}", "tools": "supabase_production_ecommerce_backend: generate_typescript_types, apply_migration, execute_sql, list_edge_functions"}, "fixed": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"sb-prod\": {\n      \"command\": \"/opt/homebrew/bin/npx\",\n      \"args\": [\n        \"-y\",\n        \"@supabase/mcp-server-supabase@latest\",\n        \"--read-only\",\n        \"--project-ref=abcdefghijklmnopqrst\"\n      ],\n      \"env\": {\n        \"SUPABASE_ACCESS_TOKEN\": \"sbp_live_personal_access_token\"\n      }\n    }\n  }\n}", "tools": "sb-prod: generate_typescript_types, apply_migration, execute_sql, list_edge_functions"}};</script>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix Serena MCP (oraios/serena) &quot;spawn uvx ENOENT&quot; &amp; --project Config</title>
+  <meta name="description" content="Working uvx configuration for oraios/serena MCP in Cursor &amp; Claude. Fix ~/.local/bin/uvx GUI PATH ENOENT, --from git+ URLs, and relative --project paths." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/serena-mcp/" />
+  <meta property="og:title" content="Fix Serena MCP (oraios/serena) &quot;spawn uvx ENOENT&quot; &amp; --project Config" />
+  <meta property="og:description" content="Working uvx configuration for oraios/serena MCP in Cursor &amp; Claude. Fix ~/.local/bin/uvx GUI PATH ENOENT, --from git+ URLs, and relative --project paths." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/serena-mcp/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "ENOENT ($PATH Trap)", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/spawn-npx-enoent/"}, {"@type": "ListItem", "position": 3, "name": "Fix Serena MCP (oraios/serena) \"spawn uvx ENOENT\" & Workspace Path Setup", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/serena-mcp/"}]}, {"@type": "TechArticle", "headline": "Fix Serena MCP (oraios/serena) \"spawn uvx ENOENT\" & Workspace Path Setup", "description": "Working uvx configuration for oraios/serena MCP in Cursor & Claude. Fix ~/.local/bin/uvx GUI PATH ENOENT, --from git+ URLs, and relative --project paths.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/serena-mcp/", "inLanguage": "en"}, {"@type": "SoftwareApplication", "name": "mcp-doctor", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "softwareVersion": "0.4.0", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does `uvx.exe` on Windows need the `cmd /c` wrapper like `npx`?", "acceptedAnswer": {"@type": "Answer", "text": "No. Unlike `npx.cmd`, `uvx.exe` is a native compiled Windows executable. Point `\"command\"` straight to `\"C:\\\\Users\\\\<you>\\\\.local\\\\bin\\\\uvx.exe\"`."}}, {"@type": "Question", "name": "Why does `mcp-doctor v0.4.0` not warn on `git+https://github.com/oraios/serena`?", "acceptedAnswer": {"@type": "Answer", "text": "v0.4.0 explicitly recognizes RFC-compliant URI schemes (`git+https://`, `https://`) so repository URLs in `uvx --from` never trigger false-positive relative-path warnings."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_11_serena-mcp&amp;utm_content=topbar_cheatsheet" target="_blank" rel="noopener">Free Cheat Sheet ($0)</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_11_serena-mcp&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <a href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a> / <span>Serena AST MCP</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix Serena MCP (oraios/serena) &quot;spawn uvx ENOENT&quot; &amp; Workspace Path Setup</h1>
+      <p class="lead">Serena brings LSP symbol refactoring to MCP via Astral&#x27;s uvx — exposing three subtle traps: ~/.local/bin/uvx missing from GUI PATH, forgetting --from git+https://github.com/oraios/serena, and passing relative --project paths.</p>
+      <div class="meta-pills"><span class="badge">Runner: ~/.local/bin/uvx</span><span class="badge">Source: git+https://github.com/oraios/serena</span><span class="badge">Tools: ~16 (~3.4k tokens)</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Validate Your Serena AST MCP Config Live (100% Offline in Browser)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('broken')">Load Fault Example</button>
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('fixed')">Load Working Fix</button>
+          <button class="btn btn-sm btn-primary" type="button" onclick="runPageDiagnosis()">Run Diagnosis</button>
+        </div>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Pre-filled fault: Bare <code>&quot;uvx&quot;</code> (<code>~/.local/bin/uvx</code> invisible to GUI apps) combined with relative <code>&quot;./my-repo&quot;</code> after <code>--project</code> (while <code>git+https://...</code> URL scheme in <code>--from</code> must NOT be falsely flagged). Paste your own config below — tokens never leave your browser.</p>
+
+      <div class="checker-grid" style="margin-bottom:0;">
+        <div>
+          <div class="controls">
+            <select id="client_select" aria-label="MCP Client" onchange="runPageDiagnosis()">
+              <option value="cursor" selected>Cursor (~/.cursor/mcp.json)</option><option value="claude_desktop">Claude Desktop (~/Library/Application Support/Claude/claude_desktop_config.json)</option><option value="claude_code">Claude Code (.mcp.json / ~/.claude.json)</option><option value="vscode">VS Code (.vscode/mcp.json (&quot;servers&quot;))</option><option value="windsurf">Windsurf (~/.codeium/windsurf/mcp_config.json)</option><option value="antigravity">Antigravity (~/.gemini/config/mcp_config.json)</option>
+            </select>
+          </div>
+          <textarea id="config_input" spellcheck="false" aria-label="MCP JSON Config"></textarea>
+          <label class="sub-lbl" for="tools_input">Optional tools/list check (60 / 64 / 128-char limits · server_key: tool1, tool2)</label>
+          <textarea id="tools_input" spellcheck="false"></textarea>
+        </div>
+
+        <div>
+          <div class="kpi-row">
+            <div class="kpi"><div class="n" id="k_pass" style="color:var(--pass);">0</div><div class="t">PASS</div></div>
+            <div class="kpi"><div class="n" id="k_warn" style="color:var(--warn);">0</div><div class="t">WARN</div></div>
+            <div class="kpi"><div class="n" id="k_fail" style="color:var(--fail);">0</div><div class="t">FAIL</div></div>
+            <div class="kpi"><div class="n" id="k_exit">0</div><div class="t">EXIT</div></div>
+          </div>
+          <div class="findings" id="findings_list"></div>
+
+          <div class="tabs">
+            <button class="tab active" id="tab_fix" type="button" onclick="switchTab('fix')">Pro Preview: --fix</button>
+            <button class="tab" id="tab_budget" type="button" onclick="switchTab('budget')">Pro Preview: --budget</button>
+          </div>
+          <div id="pane_fix" class="tab-pane active">
+            <pre class="codebox" id="fix_json" style="max-height:175px;"></pre>
+          </div>
+          <div id="pane_budget" class="tab-pane">
+            <pre class="codebox" id="budget_box"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Broken vs. Production-Safe Serena AST MCP JSON</h2>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>✗ Broken Config (Serena uvx PATH &amp; --project)</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;serena&quot;: {
+      &quot;command&quot;: &quot;uvx&quot;,
+      &quot;args&quot;: [
+        &quot;--from&quot;,
+        &quot;git+https://github.com/oraios/serena&quot;,
+        &quot;serena&quot;,
+        &quot;start-mcp-server&quot;,
+        &quot;--context&quot;,
+        &quot;ide&quot;,
+        &quot;--project&quot;,
+        &quot;./my-repo&quot;
+      ]
+    }
+  }
+}</pre>
+        </div>
+        <div class="compare-col good">
+          <h3>✓ Verified Working Config</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;serena&quot;: {
+      &quot;command&quot;: &quot;/Users/dev/.local/bin/uvx&quot;,
+      &quot;args&quot;: [
+        &quot;--from&quot;,
+        &quot;git+https://github.com/oraios/serena&quot;,
+        &quot;serena&quot;,
+        &quot;start-mcp-server&quot;,
+        &quot;--context&quot;,
+        &quot;ide&quot;,
+        &quot;--project&quot;,
+        &quot;/Users/dev/workspace/my-repo&quot;
+      ]
+    }
+  }
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>3. Technical Root Cause &amp; Step-by-Step Fix</h2>
+      </div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">Astral&#x27;s official installer (<code>curl -LsSf https://astral.sh/uv/install.sh | sh</code>) drops <code>uv</code> and <code>uvx</code> into <code>~/.local/bin</code> (or <code>%USERPROFILE%\.local\bin\uvx.exe</code> on Windows) — a directory almost never present in macOS GUI <code>launchd</code> environments. Bare <code>&quot;command&quot;: &quot;uvx&quot;</code> immediately throws <code>spawn uvx ENOENT</code>.</p><p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">Second, Serena is invoked via <code>--from git+https://github.com/oraios/serena serena start-mcp-server</code>. Omitting <code>--from git+...</code> causes <code>uvx</code> to query PyPI for an unrelated or nonexistent package, while passing <code>--project ./my-repo</code> points the language server at a nonexistent path relative to <code>/</code>.</p>
+      <ol class="steps-list">
+        <li>Run <code>which uvx</code> in your terminal (typically <code>/Users/&lt;you&gt;/.local/bin/uvx</code> or <code>/opt/homebrew/bin/uvx</code>) and paste that full path into <code>&quot;command&quot;</code> (on Windows use <code>C:\\Users\\&lt;you&gt;\\.local\\bin\\uvx.exe</code> directly — no <code>cmd /c</code> needed).</li><li>Keep <code>&quot;--from&quot;, &quot;git+https://github.com/oraios/serena&quot;, &quot;serena&quot;, &quot;start-mcp-server&quot;</code> intact and match <code>--context</code> to your client (<code>ide</code> for Cursor/Windsurf, <code>desktop-app</code> for Claude Desktop).</li><li>Pass a full absolute repository directory to <code>--project</code> inside project-scoped <code>.cursor/mcp.json</code>.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>4. Catch Live stdio Crashes &amp; Auto-Fix Across All Your IDEs</h2>
+      </div>
+      <div class="cta-grid">
+        <div class="cta-card">
+          <div>
+            <h3>Step A — Free Active stdio &amp; HTTP Probe (CLI)</h3>
+            <p>Browser sandboxes cannot spawn local child processes to catch stdout JSON-RPC corruption or live TCP/TLS failures. Run the zero-dependency Python CLI:</p>
+            <code class="cmd-pill">git clone https://github.com/liuzhi1108-bot/mcp-doctor.git &amp;&amp; cd mcp-doctor &amp;&amp; pip install -e . &amp;&amp; mcp-doctor --probe</code>
+          </div>
+          <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">GitHub CLI (MIT Free) →</a>
+        </div>
+
+        <div class="cta-card">
+          <div>
+            <h3>Step B — Free MCP Troubleshooting Cheat Sheet ($0)</h3>
+            <p>Grab the 1-page PDF + Markdown quick reference: 8 silent MCP traps, client config file locations, and the 60/64/128-character tool prefix formula.</p>
+          </div>
+          <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_11_serena-mcp&amp;utm_content=funnel_cheatsheet" target="_blank" rel="noopener">Download Free Cheat Sheet ($0) →</a>
+        </div>
+
+        <div class="cta-card pro">
+          <div>
+            <h3>Step C — Automate with mcp-doctor Pro (--fix &amp; --budget)</h3>
+            <p>Serena exposes ~16 LSP symbol navigation and editing tools (~3,360 tokens). <code>mcp-doctor Pro --fix</code> pins your real <code>uvx</code> binary path automatically and <code>--budget</code> audits its live schema footprint.</p>
+            <code class="cmd-pill">mcp-doctor --fix --sync --budget</code>
+          </div>
+          <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_11_serena-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">Compare Free vs Pro →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>5. Frequently Asked Questions (Serena AST MCP)</h2>
+      </div>
+      <div class="faq-item"><h3>Does `uvx.exe` on Windows need the `cmd /c` wrapper like `npx`?</h3><p>No. Unlike <code>npx.cmd</code>, <code>uvx.exe</code> is a native compiled Windows executable. Point <code>&quot;command&quot;</code> straight to <code>&quot;C:\\Users\\&lt;you&gt;\\.local\\bin\\uvx.exe&quot;</code>.</p></div><div class="faq-item"><h3>Why does `mcp-doctor v0.4.0` not warn on `git+https://github.com/oraios/serena`?</h3><p>v0.4.0 explicitly recognizes RFC-compliant URI schemes (<code>git+https://</code>, <code>https://</code>) so repository URLs in <code>uvx --from</code> never trigger false-positive relative-path warnings.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Related MCP Troubleshooting Guides (Pillar: ENOENT ($PATH Trap))</h2>
+      </div>
+      <div class="link-grid">
+        <a class="guide-link" href="../spawn-npx-enoent/"><strong>Core Architecture Pillar: ENOENT ($PATH Trap)</strong><small>Fix &quot;spawn npx ENOENT&quot; &amp; &quot;spawn uvx ENOENT&quot; Across Cursor and Claude Desktop</small></a>
+        <a class="guide-link" href="../context7-mcp/">Context7 MCP — Context7 NVM/Volta ENOENT<small>@upstash/context7-mcp@latest</small></a>
+        <a class="guide-link" href="../chrome-devtools-mcp/">Chrome DevTools MCP — Chrome DevTools PATH &amp; URL<small>chrome-devtools-mcp@latest</small></a>
+        <a class="guide-link" href="../filesystem-mcp/">Filesystem MCP — Filesystem Relative Path Trap<small>@modelcontextprotocol/server-filesystem</small></a>
+        <a class="guide-link" href="../sentry-mcp/">Sentry MCP Server — Sentry uvx ENOENT &amp; Token<small>mcp-server-sentry</small></a>
+        <a class="guide-link" href="../aws-mcp/">AWS Labs MCP Server — AWS uvx PATH, Profile &amp; 64-Char Drop<small>awslabs.core-mcp-server@latest</small></a>
+        <a class="guide-link" href="../github-mcp-server/">GitHub MCP Server — GitHub PAT &amp; -32000 Crash<small>@modelcontextprotocol/server-github</small></a>
+        <a class="guide-link" href="../playwright-mcp/">Playwright MCP — Playwright Windows cmd /c<small>@playwright/mcp@latest</small></a>
+        <a class="guide-link" href="../supabase-mcp/">Supabase MCP — Supabase 60-Char Drop &amp; PAT<small>@supabase/mcp-server-supabase@latest</small></a>
+        <a class="guide-link" href="../notion-mcp/">Notion MCP Server — Notion JSON Header &amp; -32000<small>@notionhq/notion-mcp-server</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../spawn-npx-enoent/">ENOENT Guide</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../windows-cmd-enoent/">Windows cmd /c</a> · <a href="../token-budget-silent-tool-drop/">Token Budget</a> · <a href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_11_serena-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">mcp-doctor Pro</a></span>
+    </footer>
+  </main>
+
+  <script>window.PAGE_PRESETS = {"broken": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"serena\": {\n      \"command\": \"uvx\",\n      \"args\": [\n        \"--from\",\n        \"git+https://github.com/oraios/serena\",\n        \"serena\",\n        \"start-mcp-server\",\n        \"--context\",\n        \"ide\",\n        \"--project\",\n        \"./my-repo\"\n      ]\n    }\n  }\n}", "tools": ""}, "fixed": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"serena\": {\n      \"command\": \"/Users/dev/.local/bin/uvx\",\n      \"args\": [\n        \"--from\",\n        \"git+https://github.com/oraios/serena\",\n        \"serena\",\n        \"start-mcp-server\",\n        \"--context\",\n        \"ide\",\n        \"--project\",\n        \"/Users/dev/workspace/my-repo\"\n      ]\n    }\n  }\n}", "tools": "serena: find_symbol, find_referencing_symbols, replace_symbol_body, insert_after_symbol, get_symbols_overview"}};</script>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>

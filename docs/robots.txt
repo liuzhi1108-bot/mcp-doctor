@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://liuzhi1108-bot.github.io/mcp-doctor/sitemap.xml

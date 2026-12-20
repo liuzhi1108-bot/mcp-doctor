@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix AWS MCP (awslabs) &quot;spawn uvx ENOENT&quot;, AWS_PROFILE &amp; Tool Drop Limits</title>
+  <meta name="description" content="Fix awslabs MCP servers (core-mcp-server, cdk, terraform, iam) spawn uvx ENOENT, empty AWS_PROFILE errors, and 60/64/128-char tool prefix truncation." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/aws-mcp/" />
+  <meta property="og:title" content="Fix AWS MCP (awslabs) &quot;spawn uvx ENOENT&quot;, AWS_PROFILE &amp; Tool Drop Limits" />
+  <meta property="og:description" content="Fix awslabs MCP servers (core-mcp-server, cdk, terraform, iam) spawn uvx ENOENT, empty AWS_PROFILE errors, and 60/64/128-char tool prefix truncation." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/aws-mcp/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "60/64/128 Limit & Tokens", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/token-budget-silent-tool-drop/"}, {"@type": "ListItem", "position": 3, "name": "Fix AWS Labs MCP (`awslabs`) `uvx ENOENT`, `AWS_PROFILE` & Tool Truncation", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/aws-mcp/"}]}, {"@type": "TechArticle", "headline": "Fix AWS Labs MCP (`awslabs`) `uvx ENOENT`, `AWS_PROFILE` & Tool Truncation", "description": "Fix awslabs MCP servers (core-mcp-server, cdk, terraform, iam) spawn uvx ENOENT, empty AWS_PROFILE errors, and 60/64/128-char tool prefix truncation.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/aws-mcp/", "inLanguage": "en"}, {"@type": "SoftwareApplication", "name": "mcp-doctor", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "softwareVersion": "0.4.0", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why should I remove dots from `awslabs.core-mcp-server` when naming the `mcpServers` key?", "acceptedAnswer": {"@type": "Answer", "text": "Some clients construct `mcp__<server_key>__<tool>` identifiers that must match `^[a-zA-Z0-9_-]+$`. Replacing `awslabs.core-mcp-server` with `aws-core` avoids invalid-character rejections and saves 15 prefix characters."}}, {"@type": "Question", "name": "What happens when my AWS SSO session expires while Cursor is open?", "acceptedAnswer": {"@type": "Answer", "text": "Boto3 calls inside the MCP server will begin returning `TokenRetrievalError` or `ExpiredToken`. Run `aws sso login --profile <your-profile>` in terminal — no JSON edit required."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_20_aws-mcp&amp;utm_content=topbar_cheatsheet" target="_blank" rel="noopener">Free Cheat Sheet ($0)</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_20_aws-mcp&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <a href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a> / <span>AWS Labs MCP Server</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix AWS Labs MCP (`awslabs`) `uvx ENOENT`, `AWS_PROFILE` &amp; Tool Truncation</h1>
+      <p class="lead">AWS Labs distributes dozens of specialized Python MCP packages (awslabs.core-mcp-server, cdk, iam, cost-analysis) via uvx — combining ~/.local/bin/uvx PATH failures, empty AWS_PROFILE credentials, and 70+ character combined tool names.</p>
+      <div class="meta-pills"><span class="badge">Package: awslabs.core-mcp-server</span><span class="badge">Runner: ~/.local/bin/uvx</span><span class="badge">Env: AWS_PROFILE &amp; AWS_REGION</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Validate Your AWS Labs MCP Server Config Live (100% Offline in Browser)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('broken')">Load Fault Example</button>
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('fixed')">Load Working Fix</button>
+          <button class="btn btn-sm btn-primary" type="button" onclick="runPageDiagnosis()">Run Diagnosis</button>
+        </div>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Pre-filled fault: Triple real-world AWS fault: bare <code>&quot;uvx&quot;</code>, empty <code>&quot;AWS_PROFILE&quot;: &quot;&quot;</code>, and 49-character key <code>awslabs_iam_cloudcontrol_production_us_east_1_mcp</code> pushing <code>evaluate_least_privilege_iam_role_trust_policy</code> (<code>49 + 46 = 95 &gt; 60/64</code>) into silent drop territory. Paste your own config below — tokens never leave your browser.</p>
+
+      <div class="checker-grid" style="margin-bottom:0;">
+        <div>
+          <div class="controls">
+            <select id="client_select" aria-label="MCP Client" onchange="runPageDiagnosis()">
+              <option value="cursor" selected>Cursor (~/.cursor/mcp.json)</option><option value="claude_desktop">Claude Desktop (~/Library/Application Support/Claude/claude_desktop_config.json)</option><option value="claude_code">Claude Code (.mcp.json / ~/.claude.json)</option><option value="vscode">VS Code (.vscode/mcp.json (&quot;servers&quot;))</option><option value="windsurf">Windsurf (~/.codeium/windsurf/mcp_config.json)</option><option value="antigravity">Antigravity (~/.gemini/config/mcp_config.json)</option>
+            </select>
+          </div>
+          <textarea id="config_input" spellcheck="false" aria-label="MCP JSON Config"></textarea>
+          <label class="sub-lbl" for="tools_input">Optional tools/list check (60 / 64 / 128-char limits · server_key: tool1, tool2)</label>
+          <textarea id="tools_input" spellcheck="false"></textarea>
+        </div>
+
+        <div>
+          <div class="kpi-row">
+            <div class="kpi"><div class="n" id="k_pass" style="color:var(--pass);">0</div><div class="t">PASS</div></div>
+            <div class="kpi"><div class="n" id="k_warn" style="color:var(--warn);">0</div><div class="t">WARN</div></div>
+            <div class="kpi"><div class="n" id="k_fail" style="color:var(--fail);">0</div><div class="t">FAIL</div></div>
+            <div class="kpi"><div class="n" id="k_exit">0</div><div class="t">EXIT</div></div>
+          </div>
+          <div class="findings" id="findings_list"></div>
+
+          <div class="tabs">
+            <button class="tab active" id="tab_fix" type="button" onclick="switchTab('fix')">Pro Preview: --fix</button>
+            <button class="tab" id="tab_budget" type="button" onclick="switchTab('budget')">Pro Preview: --budget</button>
+          </div>
+          <div id="pane_fix" class="tab-pane active">
+            <pre class="codebox" id="fix_json" style="max-height:175px;"></pre>
+          </div>
+          <div id="pane_budget" class="tab-pane">
+            <pre class="codebox" id="budget_box"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Broken vs. Production-Safe AWS Labs MCP Server JSON</h2>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>✗ Broken Config (AWS uvx PATH, Profile &amp; 64-Char Drop)</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;awslabs_iam_cloudcontrol_production_us_east_1_mcp&quot;: {
+      &quot;command&quot;: &quot;uvx&quot;,
+      &quot;args&quot;: [&quot;awslabs.core-mcp-server@latest&quot;],
+      &quot;env&quot;: {
+        &quot;AWS_PROFILE&quot;: &quot;&quot;,
+        &quot;AWS_REGION&quot;: &quot;us-east-1&quot;
+      }
+    }
+  }
+}</pre>
+        </div>
+        <div class="compare-col good">
+          <h3>✓ Verified Working Config</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;aws-core&quot;: {
+      &quot;command&quot;: &quot;/Users/dev/.local/bin/uvx&quot;,
+      &quot;args&quot;: [&quot;awslabs.core-mcp-server@latest&quot;],
+      &quot;env&quot;: {
+        &quot;AWS_PROFILE&quot;: &quot;dev-readonly&quot;,
+        &quot;AWS_REGION&quot;: &quot;us-east-1&quot;,
+        &quot;FASTMCP_LOG_LEVEL&quot;: &quot;ERROR&quot;
+      }
+    }
+  }
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>3. Technical Root Cause &amp; Step-by-Step Fix</h2>
+      </div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;"><code>awslabs.*</code> servers are built on Python FastMCP and require Python 3.10+ managed via <code>uvx</code>. Three issues collide in production setups: first, GUI clients miss <code>~/.local/bin/uvx</code>; second, leaving <code>&quot;AWS_PROFILE&quot;: &quot;&quot;</code> empty overrides boto3&#x27;s default profile chain with an invalid empty profile name; third, verbose FastMCP startup logs can leak unless <code>&quot;FASTMCP_LOG_LEVEL&quot;: &quot;ERROR&quot;</code> is set.</p><p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">Naming trap: copying upstream keys like <code>awslabs.iam-mcp-server</code> or <code>awslabs_iam_cloudcontrol_production_us_east_1_mcp</code> both wastes 22–50 characters of Cursor&#x27;s 60-character budget and (if dots <code>.</code> are left in keys on strict clients) breaks identifier rules. Use short keys like <code>aws-core</code> or <code>aws-iam</code>.</p>
+      <ol class="steps-list">
+        <li>Pin <code>&quot;/Users/&lt;you&gt;/.local/bin/uvx&quot;</code> (macOS/Linux) or <code>&quot;C:\\Users\\&lt;you&gt;\\.local\\bin\\uvx.exe&quot;</code> (Windows) in <code>&quot;command&quot;</code>.</li><li>Shorten <code>mcpServers</code> keys to <code>aws-core</code>, <code>aws-cdk</code>, or <code>aws-iam</code> (no dots <code>.</code>, max 8 characters) so verbose AWS tool names stay within 60 characters.</li><li>Set a valid named <code>AWS_PROFILE</code> (configured via <code>aws sso login --profile dev-readonly</code>), <code>AWS_REGION</code>, and <code>&quot;FASTMCP_LOG_LEVEL&quot;: &quot;ERROR&quot;</code>.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>4. Catch Live stdio Crashes &amp; Auto-Fix Across All Your IDEs</h2>
+      </div>
+      <div class="cta-grid">
+        <div class="cta-card">
+          <div>
+            <h3>Step A — Free Active stdio &amp; HTTP Probe (CLI)</h3>
+            <p>Browser sandboxes cannot spawn local child processes to catch stdout JSON-RPC corruption or live TCP/TLS failures. Run the zero-dependency Python CLI:</p>
+            <code class="cmd-pill">git clone https://github.com/liuzhi1108-bot/mcp-doctor.git &amp;&amp; cd mcp-doctor &amp;&amp; pip install -e . &amp;&amp; mcp-doctor --probe</code>
+          </div>
+          <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">GitHub CLI (MIT Free) →</a>
+        </div>
+
+        <div class="cta-card">
+          <div>
+            <h3>Step B — Free MCP Troubleshooting Cheat Sheet ($0)</h3>
+            <p>Grab the 1-page PDF + Markdown quick reference: 8 silent MCP traps, client config file locations, and the 60/64/128-character tool prefix formula.</p>
+          </div>
+          <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_20_aws-mcp&amp;utm_content=funnel_cheatsheet" target="_blank" rel="noopener">Download Free Cheat Sheet ($0) →</a>
+        </div>
+
+        <div class="cta-card pro">
+          <div>
+            <h3>Step C — Automate with mcp-doctor Pro (--fix, --budget &amp; --sync)</h3>
+            <p>Stacking 3–4 <code>awslabs.*</code> servers easily burns 15,000+ context tokens. Use <code>mcp-doctor Pro --fix</code> to pin <code>uvx</code>, <code>--budget</code> to audit live schema tokens across your AWS stack, and <code>--sync</code> across IDEs.</p>
+            <code class="cmd-pill">mcp-doctor --fix --sync --budget</code>
+          </div>
+          <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_20_aws-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">Compare Free vs Pro →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>5. Frequently Asked Questions (AWS Labs MCP Server)</h2>
+      </div>
+      <div class="faq-item"><h3>Why should I remove dots from `awslabs.core-mcp-server` when naming the `mcpServers` key?</h3><p>Some clients construct <code>mcp__&lt;server_key&gt;__&lt;tool&gt;</code> identifiers that must match <code>^[a-zA-Z0-9_-]+$</code>. Replacing <code>awslabs.core-mcp-server</code> with <code>aws-core</code> avoids invalid-character rejections and saves 15 prefix characters.</p></div><div class="faq-item"><h3>What happens when my AWS SSO session expires while Cursor is open?</h3><p>Boto3 calls inside the MCP server will begin returning <code>TokenRetrievalError</code> or <code>ExpiredToken</code>. Run <code>aws sso login --profile &lt;your-profile&gt;</code> in terminal — no JSON edit required.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Related MCP Troubleshooting Guides (Pillar: 60/64/128 Limit &amp; Tokens)</h2>
+      </div>
+      <div class="link-grid">
+        <a class="guide-link" href="../token-budget-silent-tool-drop/"><strong>Core Architecture Pillar: 60/64/128 Limit &amp; Tokens</strong><small>Why MCP Tools Silently Disappear (60 / 64 / 128-Char Limits) &amp; How to Cut Schema Token Bloat</small></a>
+        <a class="guide-link" href="../supabase-mcp/">Supabase MCP — Supabase 60-Char Drop &amp; PAT<small>@supabase/mcp-server-supabase@latest</small></a>
+        <a class="guide-link" href="../cloudflare-mcp/">Cloudflare Workers &amp; Edge MCP — Cloudflare 28-Tool Budget &amp; Prefix<small>@cloudflare/mcp-server-cloudflare</small></a>
+        <a class="guide-link" href="../notion-mcp/">Notion MCP Server — Notion JSON Header &amp; -32000<small>@notionhq/notion-mcp-server</small></a>
+        <a class="guide-link" href="../postgres-mcp/">PostgreSQL MCP Server — Postgres URI &amp; Empty Password<small>@modelcontextprotocol/server-postgres</small></a>
+        <a class="guide-link" href="../sentry-mcp/">Sentry MCP Server — Sentry uvx ENOENT &amp; Token<small>mcp-server-sentry</small></a>
+        <a class="guide-link" href="../linear-mcp/">Linear MCP Server — Linear Remote URL &amp; VS Code Root<small>https://mcp.linear.app/mcp</small></a>
+        <a class="guide-link" href="../figma-mcp/">Figma Dev Mode &amp; Developer MCP — Figma Local HTTP &amp; API Key<small>http://127.0.0.1:3845/mcp / figma-developer-mcp</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../spawn-npx-enoent/">ENOENT Guide</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../windows-cmd-enoent/">Windows cmd /c</a> · <a href="../token-budget-silent-tool-drop/">Token Budget</a> · <a href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_20_aws-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">mcp-doctor Pro</a></span>
+    </footer>
+  </main>
+
+  <script>window.PAGE_PRESETS = {"broken": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"awslabs_iam_cloudcontrol_production_us_east_1_mcp\": {\n      \"command\": \"uvx\",\n      \"args\": [\"awslabs.core-mcp-server@latest\"],\n      \"env\": {\n        \"AWS_PROFILE\": \"\",\n        \"AWS_REGION\": \"us-east-1\"\n      }\n    }\n  }\n}", "tools": "awslabs_iam_cloudcontrol_production_us_east_1_mcp: evaluate_least_privilege_iam_role_trust_policy, prompt_understanding"}, "fixed": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"aws-core\": {\n      \"command\": \"/Users/dev/.local/bin/uvx\",\n      \"args\": [\"awslabs.core-mcp-server@latest\"],\n      \"env\": {\n        \"AWS_PROFILE\": \"dev-readonly\",\n        \"AWS_REGION\": \"us-east-1\",\n        \"FASTMCP_LOG_LEVEL\": \"ERROR\"\n      }\n    }\n  }\n}", "tools": "aws-core: evaluate_least_privilege_iam_role_trust_policy, prompt_understanding"}};</script>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>

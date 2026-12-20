@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix Notion MCP Server &quot;Error -32000&quot; &amp; OPENAPI_MCP_HEADERS Escaping</title>
+  <meta name="description" content="Fix @notionhq/notion-mcp-server MCP error -32000 Connection closed caused by unescaped quotes or ntn_ placeholders inside OPENAPI_MCP_HEADERS." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/notion-mcp/" />
+  <meta property="og:title" content="Fix Notion MCP Server &quot;Error -32000&quot; &amp; OPENAPI_MCP_HEADERS Escaping" />
+  <meta property="og:description" content="Fix @notionhq/notion-mcp-server MCP error -32000 Connection closed caused by unescaped quotes or ntn_ placeholders inside OPENAPI_MCP_HEADERS." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/notion-mcp/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "Error -32000 (Pipe Closed)", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/mcp-error-32000-connection-closed/"}, {"@type": "ListItem", "position": 3, "name": "Fix Notion MCP (@notionhq/notion-mcp-server) OPENAPI_MCP_HEADERS & -32000 Errors", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/notion-mcp/"}]}, {"@type": "TechArticle", "headline": "Fix Notion MCP (@notionhq/notion-mcp-server) OPENAPI_MCP_HEADERS & -32000 Errors", "description": "Fix @notionhq/notion-mcp-server MCP error -32000 Connection closed caused by unescaped quotes or ntn_ placeholders inside OPENAPI_MCP_HEADERS.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/notion-mcp/", "inLanguage": "en"}, {"@type": "SoftwareApplication", "name": "mcp-doctor", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "softwareVersion": "0.4.0", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why does Notion MCP connect green but return empty search results?", "acceptedAnswer": {"@type": "Answer", "text": "Notion integrations have zero workspace access by default. You must open each target Notion page or database, click `...` -> `Connections`, and explicitly grant access to your integration."}}, {"@type": "Question", "name": "Does Notion use `secret_` or `ntn_` token prefixes?", "acceptedAnswer": {"@type": "Answer", "text": "Newer Notion internal integration secrets start with `ntn_`, while older integrations still use `secret_`. Both work inside `Authorization: Bearer <token>` as long as `Notion-Version: 2022-06-28` is included."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_12_notion-mcp&amp;utm_content=topbar_cheatsheet" target="_blank" rel="noopener">Free Cheat Sheet ($0)</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_12_notion-mcp&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <a href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a> / <span>Notion MCP Server</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix Notion MCP (@notionhq/notion-mcp-server) OPENAPI_MCP_HEADERS &amp; -32000 Errors</h1>
+      <p class="lead">Unlike most MCP servers that accept a plain API_KEY string, @notionhq/notion-mcp-server embeds a JSON object inside a JSON string (OPENAPI_MCP_HEADERS) — making unescaped quotes and placeholder tokens the #1 cause of broken Notion setups.</p>
+      <div class="meta-pills"><span class="badge">Package: @notionhq/notion-mcp-server</span><span class="badge">Env: OPENAPI_MCP_HEADERS (Nested JSON)</span><span class="badge">Alt: https://mcp.notion.com/mcp</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Validate Your Notion MCP Server Config Live (100% Offline in Browser)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('broken')">Load Fault Example</button>
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('fixed')">Load Working Fix</button>
+          <button class="btn btn-sm btn-primary" type="button" onclick="runPageDiagnosis()">Run Diagnosis</button>
+        </div>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Pre-filled fault: Placeholder <code>YOUR_NOTION_TOKEN</code> inside nested <code>OPENAPI_MCP_HEADERS</code> string plus trailing comma after the <code>env</code> block, causing config parse / authentication failure. Paste your own config below — tokens never leave your browser.</p>
+
+      <div class="checker-grid" style="margin-bottom:0;">
+        <div>
+          <div class="controls">
+            <select id="client_select" aria-label="MCP Client" onchange="runPageDiagnosis()">
+              <option value="cursor">Cursor (~/.cursor/mcp.json)</option><option value="claude_desktop" selected>Claude Desktop (~/Library/Application Support/Claude/claude_desktop_config.json)</option><option value="claude_code">Claude Code (.mcp.json / ~/.claude.json)</option><option value="vscode">VS Code (.vscode/mcp.json (&quot;servers&quot;))</option><option value="windsurf">Windsurf (~/.codeium/windsurf/mcp_config.json)</option><option value="antigravity">Antigravity (~/.gemini/config/mcp_config.json)</option>
+            </select>
+          </div>
+          <textarea id="config_input" spellcheck="false" aria-label="MCP JSON Config"></textarea>
+          <label class="sub-lbl" for="tools_input">Optional tools/list check (60 / 64 / 128-char limits · server_key: tool1, tool2)</label>
+          <textarea id="tools_input" spellcheck="false"></textarea>
+        </div>
+
+        <div>
+          <div class="kpi-row">
+            <div class="kpi"><div class="n" id="k_pass" style="color:var(--pass);">0</div><div class="t">PASS</div></div>
+            <div class="kpi"><div class="n" id="k_warn" style="color:var(--warn);">0</div><div class="t">WARN</div></div>
+            <div class="kpi"><div class="n" id="k_fail" style="color:var(--fail);">0</div><div class="t">FAIL</div></div>
+            <div class="kpi"><div class="n" id="k_exit">0</div><div class="t">EXIT</div></div>
+          </div>
+          <div class="findings" id="findings_list"></div>
+
+          <div class="tabs">
+            <button class="tab active" id="tab_fix" type="button" onclick="switchTab('fix')">Pro Preview: --fix</button>
+            <button class="tab" id="tab_budget" type="button" onclick="switchTab('budget')">Pro Preview: --budget</button>
+          </div>
+          <div id="pane_fix" class="tab-pane active">
+            <pre class="codebox" id="fix_json" style="max-height:175px;"></pre>
+          </div>
+          <div id="pane_budget" class="tab-pane">
+            <pre class="codebox" id="budget_box"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Broken vs. Production-Safe Notion MCP Server JSON</h2>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>✗ Broken Config (Notion JSON Header &amp; -32000)</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;notion&quot;: {
+      &quot;command&quot;: &quot;npx&quot;,
+      &quot;args&quot;: [&quot;-y&quot;, &quot;@notionhq/notion-mcp-server&quot;],
+      &quot;env&quot;: {
+        &quot;OPENAPI_MCP_HEADERS&quot;: &quot;{\&quot;Authorization\&quot;: \&quot;Bearer ntn_YOUR_API_KEY\&quot;, \&quot;Notion-Version\&quot;: \&quot;2022-06-28\&quot;}&quot;
+      },
+    }
+  }
+}</pre>
+        </div>
+        <div class="compare-col good">
+          <h3>✓ Verified Working Config</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;notion&quot;: {
+      &quot;command&quot;: &quot;/opt/homebrew/bin/npx&quot;,
+      &quot;args&quot;: [&quot;-y&quot;, &quot;@notionhq/notion-mcp-server&quot;],
+      &quot;env&quot;: {
+        &quot;OPENAPI_MCP_HEADERS&quot;: &quot;{\&quot;Authorization\&quot;: \&quot;Bearer ntn_live_integration_secret_98765\&quot;, \&quot;Notion-Version\&quot;: \&quot;2022-06-28\&quot;}&quot;
+      }
+    }
+  }
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>3. Technical Root Cause &amp; Step-by-Step Fix</h2>
+      </div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;"><code>OPENAPI_MCP_HEADERS</code> must parse twice: first as outer <code>mcp.json</code> syntax (meaning every inner double quote must be escaped as <code>\&quot;</code>), and second at runtime via <code>JSON.parse(process.env.OPENAPI_MCP_HEADERS)</code> inside <code>@notionhq/notion-mcp-server</code>. A single missing backslash breaks outer JSON loading; an unreplaced <code>ntn_YOUR_API_KEY</code> placeholder returns <code>401 Unauthorized</code> on every API call.</p><p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">Alternative zero-token option: If your client supports native Streamable HTTP + OAuth (such as newer Cursor, Claude, or VS Code releases), you can replace the local <code>npx</code> server altogether with Notion&#x27;s official hosted endpoint <code>&quot;url&quot;: &quot;https://mcp.notion.com/mcp&quot;</code>.</p>
+      <ol class="steps-list">
+        <li>Remove any trailing commas and verify every double quote inside <code>OPENAPI_MCP_HEADERS</code> is escaped (<code>\&quot;</code>) using the live validator above.</li><li>Create an Internal Integration at <code>notion.so/profile/integrations</code>, copy the <code>ntn_...</code> secret, and share the target Notion pages/databases with that integration via the top-right <code>... -&gt; Connections</code> menu.</li><li>Pin <code>/opt/homebrew/bin/npx</code> in <code>&quot;command&quot;</code> or migrate to <code>&quot;url&quot;: &quot;https://mcp.notion.com/mcp&quot;</code> if your client supports remote OAuth.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>4. Catch Live stdio Crashes &amp; Auto-Fix Across All Your IDEs</h2>
+      </div>
+      <div class="cta-grid">
+        <div class="cta-card">
+          <div>
+            <h3>Step A — Free Active stdio &amp; HTTP Probe (CLI)</h3>
+            <p>Browser sandboxes cannot spawn local child processes to catch stdout JSON-RPC corruption or live TCP/TLS failures. Run the zero-dependency Python CLI:</p>
+            <code class="cmd-pill">git clone https://github.com/liuzhi1108-bot/mcp-doctor.git &amp;&amp; cd mcp-doctor &amp;&amp; pip install -e . &amp;&amp; mcp-doctor --probe</code>
+          </div>
+          <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">GitHub CLI (MIT Free) →</a>
+        </div>
+
+        <div class="cta-card">
+          <div>
+            <h3>Step B — Free MCP Troubleshooting Cheat Sheet ($0)</h3>
+            <p>Grab the 1-page PDF + Markdown quick reference: 8 silent MCP traps, client config file locations, and the 60/64/128-character tool prefix formula.</p>
+          </div>
+          <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_12_notion-mcp&amp;utm_content=funnel_cheatsheet" target="_blank" rel="noopener">Download Free Cheat Sheet ($0) →</a>
+        </div>
+
+        <div class="cta-card pro">
+          <div>
+            <h3>Step C — Automate with mcp-doctor Pro (--probe, --fix &amp; --sync)</h3>
+            <p>Tired of hand-escaping nested <code>OPENAPI_MCP_HEADERS</code> JSON across 4 different editors? Validate once and run <code>mcp-doctor Pro --sync</code> to replicate your working Notion setup safely.</p>
+            <code class="cmd-pill">mcp-doctor --fix --sync --budget</code>
+          </div>
+          <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_12_notion-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">Compare Free vs Pro →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>5. Frequently Asked Questions (Notion MCP Server)</h2>
+      </div>
+      <div class="faq-item"><h3>Why does Notion MCP connect green but return empty search results?</h3><p>Notion integrations have zero workspace access by default. You must open each target Notion page or database, click <code>...</code> -&gt; <code>Connections</code>, and explicitly grant access to your integration.</p></div><div class="faq-item"><h3>Does Notion use `secret_` or `ntn_` token prefixes?</h3><p>Newer Notion internal integration secrets start with <code>ntn_</code>, while older integrations still use <code>secret_</code>. Both work inside <code>Authorization: Bearer &lt;token&gt;</code> as long as <code>Notion-Version: 2022-06-28</code> is included.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Related MCP Troubleshooting Guides (Pillar: Error -32000 (Pipe Closed))</h2>
+      </div>
+      <div class="link-grid">
+        <a class="guide-link" href="../mcp-error-32000-connection-closed/"><strong>Core Architecture Pillar: Error -32000 (Pipe Closed)</strong><small>Diagnose &amp; Fix &quot;MCP error -32000: Connection closed&quot; on stdio MCP Servers</small></a>
+        <a class="guide-link" href="../github-mcp-server/">GitHub MCP Server — GitHub PAT &amp; -32000 Crash<small>@modelcontextprotocol/server-github</small></a>
+        <a class="guide-link" href="../postgres-mcp/">PostgreSQL MCP Server — Postgres URI &amp; Empty Password<small>@modelcontextprotocol/server-postgres</small></a>
+        <a class="guide-link" href="../linear-mcp/">Linear MCP Server — Linear Remote URL &amp; VS Code Root<small>https://mcp.linear.app/mcp</small></a>
+        <a class="guide-link" href="../figma-mcp/">Figma Dev Mode &amp; Developer MCP — Figma Local HTTP &amp; API Key<small>http://127.0.0.1:3845/mcp / figma-developer-mcp</small></a>
+        <a class="guide-link" href="../slack-mcp/">Slack MCP Server — Slack Bot Token &amp; Empty Team ID<small>@modelcontextprotocol/server-slack</small></a>
+        <a class="guide-link" href="../playwright-mcp/">Playwright MCP — Playwright Windows cmd /c<small>@playwright/mcp@latest</small></a>
+        <a class="guide-link" href="../supabase-mcp/">Supabase MCP — Supabase 60-Char Drop &amp; PAT<small>@supabase/mcp-server-supabase@latest</small></a>
+        <a class="guide-link" href="../chrome-devtools-mcp/">Chrome DevTools MCP — Chrome DevTools PATH &amp; URL<small>chrome-devtools-mcp@latest</small></a>
+        <a class="guide-link" href="../filesystem-mcp/">Filesystem MCP — Filesystem Relative Path Trap<small>@modelcontextprotocol/server-filesystem</small></a>
+        <a class="guide-link" href="../serena-mcp/">Serena AST MCP — Serena uvx PATH &amp; --project<small>git+https://github.com/oraios/serena</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../spawn-npx-enoent/">ENOENT Guide</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../windows-cmd-enoent/">Windows cmd /c</a> · <a href="../token-budget-silent-tool-drop/">Token Budget</a> · <a href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_12_notion-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">mcp-doctor Pro</a></span>
+    </footer>
+  </main>
+
+  <script>window.PAGE_PRESETS = {"broken": {"client": "claude_desktop", "config": "{\n  \"mcpServers\": {\n    \"notion\": {\n      \"command\": \"npx\",\n      \"args\": [\"-y\", \"@notionhq/notion-mcp-server\"],\n      \"env\": {\n        \"OPENAPI_MCP_HEADERS\": \"{\\\"Authorization\\\": \\\"Bearer ntn_YOUR_API_KEY\\\", \\\"Notion-Version\\\": \\\"2022-06-28\\\"}\"\n      },\n    }\n  }\n}", "tools": ""}, "fixed": {"client": "claude_desktop", "config": "{\n  \"mcpServers\": {\n    \"notion\": {\n      \"command\": \"/opt/homebrew/bin/npx\",\n      \"args\": [\"-y\", \"@notionhq/notion-mcp-server\"],\n      \"env\": {\n        \"OPENAPI_MCP_HEADERS\": \"{\\\"Authorization\\\": \\\"Bearer ntn_live_integration_secret_98765\\\", \\\"Notion-Version\\\": \\\"2022-06-28\\\"}\"\n      }\n    }\n  }\n}", "tools": "notion: API-post-search, API-retrieve-a-page, API-patch-block-children, API-post-database-query, API-create-a-page"}};</script>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>

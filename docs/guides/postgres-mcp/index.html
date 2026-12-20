@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix PostgreSQL MCP (@modelcontextprotocol/server-postgres) -32000 &amp; URI Errors</title>
+  <meta name="description" content="Fix @modelcontextprotocol/server-postgres MCP error -32000 Connection closed caused by unencoded password characters in postgresql:// URIs, empty PGPASSWORD, and GUI PATH." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/postgres-mcp/" />
+  <meta property="og:title" content="Fix PostgreSQL MCP (@modelcontextprotocol/server-postgres) -32000 &amp; URI Errors" />
+  <meta property="og:description" content="Fix @modelcontextprotocol/server-postgres MCP error -32000 Connection closed caused by unencoded password characters in postgresql:// URIs, empty PGPASSWORD, and GUI PATH." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/postgres-mcp/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "Error -32000 (Pipe Closed)", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/mcp-error-32000-connection-closed/"}, {"@type": "ListItem", "position": 3, "name": "Fix PostgreSQL MCP \"Error -32000: Connection closed\" & Connection URI Traps", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/postgres-mcp/"}]}, {"@type": "TechArticle", "headline": "Fix PostgreSQL MCP \"Error -32000: Connection closed\" & Connection URI Traps", "description": "Fix @modelcontextprotocol/server-postgres MCP error -32000 Connection closed caused by unencoded password characters in postgresql:// URIs, empty PGPASSWORD, and GUI PATH.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/postgres-mcp/", "inLanguage": "en"}, {"@type": "SoftwareApplication", "name": "mcp-doctor", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "softwareVersion": "0.4.0", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why does `mcp-doctor v0.4.0` not treat `postgresql://localhost:5432/db` as a broken file path?", "acceptedAnswer": {"@type": "Answer", "text": "v0.4.0 matches standard URI schemes (`^[a-zA-Z][a-zA-Z0-9+.-]*://`) so database DSNs like `postgresql://` and `redis://` pass argument path checks without false warnings."}}, {"@type": "Question", "name": "What if my cloud Postgres server requires SSL?", "acceptedAnswer": {"@type": "Answer", "text": "Append `?sslmode=require` to your connection URI (`postgresql://user@host.neon.tech:5432/neondb?sslmode=require`)."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_13_postgres-mcp&amp;utm_content=topbar_cheatsheet" target="_blank" rel="noopener">Free Cheat Sheet ($0)</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_13_postgres-mcp&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <a href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a> / <span>PostgreSQL MCP Server</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix PostgreSQL MCP &quot;Error -32000: Connection closed&quot; &amp; Connection URI Traps</h1>
+      <p class="lead">The PostgreSQL MCP server crashes during initialization whenever special characters (@, #, /, :) in database passwords break postgresql:// URI parsing, PGPASSWORD is left empty, or npx fails to resolve.</p>
+      <div class="meta-pills"><span class="badge">Package: @modelcontextprotocol/server-postgres</span><span class="badge">Arg: postgresql:// URI</span><span class="badge">Env: PGPASSWORD / SSL</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Validate Your PostgreSQL MCP Server Config Live (100% Offline in Browser)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('broken')">Load Fault Example</button>
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('fixed')">Load Working Fix</button>
+          <button class="btn btn-sm btn-primary" type="button" onclick="runPageDiagnosis()">Run Diagnosis</button>
+        </div>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Pre-filled fault: Empty <code>&quot;PGPASSWORD&quot;: &quot;&quot;</code> environment variable combined with bare <code>&quot;npx&quot;</code> while passing a <code>postgresql://</code> connection URI argument (verifying URL scheme whitelist + empty-env warning). Paste your own config below — tokens never leave your browser.</p>
+
+      <div class="checker-grid" style="margin-bottom:0;">
+        <div>
+          <div class="controls">
+            <select id="client_select" aria-label="MCP Client" onchange="runPageDiagnosis()">
+              <option value="cursor" selected>Cursor (~/.cursor/mcp.json)</option><option value="claude_desktop">Claude Desktop (~/Library/Application Support/Claude/claude_desktop_config.json)</option><option value="claude_code">Claude Code (.mcp.json / ~/.claude.json)</option><option value="vscode">VS Code (.vscode/mcp.json (&quot;servers&quot;))</option><option value="windsurf">Windsurf (~/.codeium/windsurf/mcp_config.json)</option><option value="antigravity">Antigravity (~/.gemini/config/mcp_config.json)</option>
+            </select>
+          </div>
+          <textarea id="config_input" spellcheck="false" aria-label="MCP JSON Config"></textarea>
+          <label class="sub-lbl" for="tools_input">Optional tools/list check (60 / 64 / 128-char limits · server_key: tool1, tool2)</label>
+          <textarea id="tools_input" spellcheck="false"></textarea>
+        </div>
+
+        <div>
+          <div class="kpi-row">
+            <div class="kpi"><div class="n" id="k_pass" style="color:var(--pass);">0</div><div class="t">PASS</div></div>
+            <div class="kpi"><div class="n" id="k_warn" style="color:var(--warn);">0</div><div class="t">WARN</div></div>
+            <div class="kpi"><div class="n" id="k_fail" style="color:var(--fail);">0</div><div class="t">FAIL</div></div>
+            <div class="kpi"><div class="n" id="k_exit">0</div><div class="t">EXIT</div></div>
+          </div>
+          <div class="findings" id="findings_list"></div>
+
+          <div class="tabs">
+            <button class="tab active" id="tab_fix" type="button" onclick="switchTab('fix')">Pro Preview: --fix</button>
+            <button class="tab" id="tab_budget" type="button" onclick="switchTab('budget')">Pro Preview: --budget</button>
+          </div>
+          <div id="pane_fix" class="tab-pane active">
+            <pre class="codebox" id="fix_json" style="max-height:175px;"></pre>
+          </div>
+          <div id="pane_budget" class="tab-pane">
+            <pre class="codebox" id="budget_box"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Broken vs. Production-Safe PostgreSQL MCP Server JSON</h2>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>✗ Broken Config (Postgres URI &amp; Empty Password)</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;postgres&quot;: {
+      &quot;command&quot;: &quot;npx&quot;,
+      &quot;args&quot;: [
+        &quot;-y&quot;,
+        &quot;@modelcontextprotocol/server-postgres&quot;,
+        &quot;postgresql://app_readonly@localhost:5432/analytics&quot;
+      ],
+      &quot;env&quot;: {
+        &quot;PGPASSWORD&quot;: &quot;&quot;
+      }
+    }
+  }
+}</pre>
+        </div>
+        <div class="compare-col good">
+          <h3>✓ Verified Working Config</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;postgres&quot;: {
+      &quot;command&quot;: &quot;/opt/homebrew/bin/npx&quot;,
+      &quot;args&quot;: [
+        &quot;-y&quot;,
+        &quot;@modelcontextprotocol/server-postgres&quot;,
+        &quot;postgresql://app_readonly@localhost:5432/analytics&quot;
+      ],
+      &quot;env&quot;: {
+        &quot;PGPASSWORD&quot;: &quot;local_readonly_db_secret_set&quot;
+      }
+    }
+  }
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>3. Technical Root Cause &amp; Step-by-Step Fix</h2>
+      </div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">Two subtle bugs trigger <code>-32000</code> on <code>@modelcontextprotocol/server-postgres</code>: first, passwords containing <code>@</code>, <code>:</code>, <code>?</code>, or <code>#</code> placed directly inside <code>postgresql://user:p@ss#1@host:5432/db</code> corrupt URL hostname parsing unless percent-encoded (<code>%40</code>, <code>%23</code>) or supplied via <code>env.PGPASSWORD</code>.</p><p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">Second, cloud Postgres hosts (Neon, RDS, Supabase poolers) reject plaintext connections unless <code>?sslmode=require</code> is appended to the URI, causing the first test connection or query to fail.</p>
+      <ol class="steps-list">
+        <li>Keep raw passwords out of the <code>postgresql://</code> CLI argument (which leaks in <code>ps aux</code>) and pass the password via <code>&quot;env&quot;: { &quot;PGPASSWORD&quot;: &quot;...&quot; }</code> or <code>~/.pgpass</code>.</li><li>Use a dedicated <code>READ ONLY</code> Postgres role (<code>ALTER USER app_readonly SET default_transaction_read_only = on;</code>) even if the MCP server wraps queries in read-only transactions.</li><li>Pin <code>/opt/homebrew/bin/npx</code> in <code>&quot;command&quot;</code> and run <code>mcp-doctor --probe</code> to confirm clean JSON-RPC handshake.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>4. Catch Live stdio Crashes &amp; Auto-Fix Across All Your IDEs</h2>
+      </div>
+      <div class="cta-grid">
+        <div class="cta-card">
+          <div>
+            <h3>Step A — Free Active stdio &amp; HTTP Probe (CLI)</h3>
+            <p>Browser sandboxes cannot spawn local child processes to catch stdout JSON-RPC corruption or live TCP/TLS failures. Run the zero-dependency Python CLI:</p>
+            <code class="cmd-pill">git clone https://github.com/liuzhi1108-bot/mcp-doctor.git &amp;&amp; cd mcp-doctor &amp;&amp; pip install -e . &amp;&amp; mcp-doctor --probe</code>
+          </div>
+          <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">GitHub CLI (MIT Free) →</a>
+        </div>
+
+        <div class="cta-card">
+          <div>
+            <h3>Step B — Free MCP Troubleshooting Cheat Sheet ($0)</h3>
+            <p>Grab the 1-page PDF + Markdown quick reference: 8 silent MCP traps, client config file locations, and the 60/64/128-character tool prefix formula.</p>
+          </div>
+          <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_13_postgres-mcp&amp;utm_content=funnel_cheatsheet" target="_blank" rel="noopener">Download Free Cheat Sheet ($0) →</a>
+        </div>
+
+        <div class="cta-card pro">
+          <div>
+            <h3>Step C — Automate with mcp-doctor Pro (--probe &amp; --bundle)</h3>
+            <p>Database connection strings contain sensitive credentials. Test live <code>stdio</code> startup locally with <code>mcp-doctor --probe</code>, and generate credential-masked reports using <code>mcp-doctor Pro --bundle</code>.</p>
+            <code class="cmd-pill">mcp-doctor --fix --sync --budget</code>
+          </div>
+          <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_13_postgres-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">Compare Free vs Pro →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>5. Frequently Asked Questions (PostgreSQL MCP Server)</h2>
+      </div>
+      <div class="faq-item"><h3>Why does `mcp-doctor v0.4.0` not treat `postgresql://localhost:5432/db` as a broken file path?</h3><p>v0.4.0 matches standard URI schemes (<code>^[a-zA-Z][a-zA-Z0-9+.-]*://</code>) so database DSNs like <code>postgresql://</code> and <code>redis://</code> pass argument path checks without false warnings.</p></div><div class="faq-item"><h3>What if my cloud Postgres server requires SSL?</h3><p>Append <code>?sslmode=require</code> to your connection URI (<code>postgresql://user@host.neon.tech:5432/neondb?sslmode=require</code>).</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Related MCP Troubleshooting Guides (Pillar: Error -32000 (Pipe Closed))</h2>
+      </div>
+      <div class="link-grid">
+        <a class="guide-link" href="../mcp-error-32000-connection-closed/"><strong>Core Architecture Pillar: Error -32000 (Pipe Closed)</strong><small>Diagnose &amp; Fix &quot;MCP error -32000: Connection closed&quot; on stdio MCP Servers</small></a>
+        <a class="guide-link" href="../github-mcp-server/">GitHub MCP Server — GitHub PAT &amp; -32000 Crash<small>@modelcontextprotocol/server-github</small></a>
+        <a class="guide-link" href="../notion-mcp/">Notion MCP Server — Notion JSON Header &amp; -32000<small>@notionhq/notion-mcp-server</small></a>
+        <a class="guide-link" href="../linear-mcp/">Linear MCP Server — Linear Remote URL &amp; VS Code Root<small>https://mcp.linear.app/mcp</small></a>
+        <a class="guide-link" href="../figma-mcp/">Figma Dev Mode &amp; Developer MCP — Figma Local HTTP &amp; API Key<small>http://127.0.0.1:3845/mcp / figma-developer-mcp</small></a>
+        <a class="guide-link" href="../slack-mcp/">Slack MCP Server — Slack Bot Token &amp; Empty Team ID<small>@modelcontextprotocol/server-slack</small></a>
+        <a class="guide-link" href="../supabase-mcp/">Supabase MCP — Supabase 60-Char Drop &amp; PAT<small>@supabase/mcp-server-supabase@latest</small></a>
+        <a class="guide-link" href="../chrome-devtools-mcp/">Chrome DevTools MCP — Chrome DevTools PATH &amp; URL<small>chrome-devtools-mcp@latest</small></a>
+        <a class="guide-link" href="../filesystem-mcp/">Filesystem MCP — Filesystem Relative Path Trap<small>@modelcontextprotocol/server-filesystem</small></a>
+        <a class="guide-link" href="../serena-mcp/">Serena AST MCP — Serena uvx PATH &amp; --project<small>git+https://github.com/oraios/serena</small></a>
+        <a class="guide-link" href="../sentry-mcp/">Sentry MCP Server — Sentry uvx ENOENT &amp; Token<small>mcp-server-sentry</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../spawn-npx-enoent/">ENOENT Guide</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../windows-cmd-enoent/">Windows cmd /c</a> · <a href="../token-budget-silent-tool-drop/">Token Budget</a> · <a href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_13_postgres-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">mcp-doctor Pro</a></span>
+    </footer>
+  </main>
+
+  <script>window.PAGE_PRESETS = {"broken": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"postgres\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@modelcontextprotocol/server-postgres\",\n        \"postgresql://app_readonly@localhost:5432/analytics\"\n      ],\n      \"env\": {\n        \"PGPASSWORD\": \"\"\n      }\n    }\n  }\n}", "tools": ""}, "fixed": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"postgres\": {\n      \"command\": \"/opt/homebrew/bin/npx\",\n      \"args\": [\n        \"-y\",\n        \"@modelcontextprotocol/server-postgres\",\n        \"postgresql://app_readonly@localhost:5432/analytics\"\n      ],\n      \"env\": {\n        \"PGPASSWORD\": \"local_readonly_db_secret_set\"\n      }\n    }\n  }\n}", "tools": "postgres: query"}};</script>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>

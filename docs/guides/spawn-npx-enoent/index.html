@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix &quot;spawn npx ENOENT&quot; &amp; &quot;spawn uvx ENOENT&quot; in MCP Clients (2026 Guide)</title>
+  <meta name="description" content="Why Cursor, Claude Desktop, and Windsurf throw spawn npx ENOENT or spawn uvx ENOENT on macOS &amp; Linux, and how to pin GUI-safe absolute binary paths." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/spawn-npx-enoent/" />
+  <meta property="og:title" content="Fix &quot;spawn npx ENOENT&quot; &amp; &quot;spawn uvx ENOENT&quot; in MCP Clients (2026 Guide)" />
+  <meta property="og:description" content="Why Cursor, Claude Desktop, and Windsurf throw spawn npx ENOENT or spawn uvx ENOENT on macOS &amp; Linux, and how to pin GUI-safe absolute binary paths." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/spawn-npx-enoent/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "Fix \"spawn npx ENOENT\" & \"spawn uvx ENOENT\" Across Cursor and Claude Desktop", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/spawn-npx-enoent/"}]}, {"@type": "TechArticle", "headline": "Fix \"spawn npx ENOENT\" & \"spawn uvx ENOENT\" Across Cursor and Claude Desktop", "description": "Why Cursor, Claude Desktop, and Windsurf throw spawn npx ENOENT or spawn uvx ENOENT on macOS & Linux, and how to pin GUI-safe absolute binary paths.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/spawn-npx-enoent/", "inLanguage": "en"}, {"@type": "SoftwareApplication", "name": "mcp-doctor", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "softwareVersion": "0.4.0", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why does launching Cursor from the terminal (`cursor .`) temporarily hide spawn npx ENOENT?", "acceptedAnswer": {"@type": "Answer", "text": "Launching `cursor .` from an interactive Zsh or Bash prompt passes your current terminal environment variables down to the child GUI process. As soon as you reboot or click the Cursor icon in the macOS Dock, the error returns unless absolute paths are pinned in `mcp.json`."}}, {"@type": "Question", "name": "Does upgrading Node via NVM break hardcoded absolute npx paths?", "acceptedAnswer": {"@type": "Answer", "text": "Yes — uninstalling an older Node version under `~/.nvm/versions/node/` invalidates version-pinned paths. Using Homebrew (`/opt/homebrew/bin/npx`), a stable symlink, or re-running `mcp-doctor Pro --fix` after Node upgrades prevents stale path breakage."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_01_spawn-npx-enoent&amp;utm_content=topbar_cheatsheet" target="_blank" rel="noopener">Free Cheat Sheet ($0)</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_01_spawn-npx-enoent&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <span>Core Pillar: ENOENT ($PATH Trap)</span></div>
+      <div class="lang-bar"><a class="lang-pill active" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix &quot;spawn npx ENOENT&quot; &amp; &quot;spawn uvx ENOENT&quot; Across Cursor and Claude Desktop</h1>
+      <p class="lead">When an AI editor launches from macOS Dock, Spotlight, or a Linux desktop file, the operating system gives it a stripped system PATH (/usr/bin:/bin:/usr/sbin:/sbin) instead of evaluating ~/.zshrc or ~/.bashrc. Any MCP server configured with a bare npx, uvx, node, or docker command fails before a single packet is sent.</p>
+      <div class="meta-pills"><span class="badge">OS: macOS &amp; Linux GUI</span><span class="badge">Signal: errno -2 ENOENT</span><span class="badge">Layer: OS Process Spawn</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Validate Your MCP Config Live (100% Offline in Browser)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('broken')">Load Fault Example</button>
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('fixed')">Load Working Fix</button>
+          <button class="btn btn-sm btn-primary" type="button" onclick="runPageDiagnosis()">Run Diagnosis</button>
+        </div>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Pre-filled fault: Bare <code>&quot;command&quot;: &quot;npx&quot;</code> + <code>&quot;command&quot;: &quot;uvx&quot;</code> multi-runtime config failing under macOS <code>launchd</code> minimal <code>$PATH</code> (NVM / Homebrew / <code>~/.local/bin</code> excluded). Paste your own config below — tokens never leave your browser.</p>
+
+      <div class="checker-grid" style="margin-bottom:0;">
+        <div>
+          <div class="controls">
+            <select id="client_select" aria-label="MCP Client" onchange="runPageDiagnosis()">
+              <option value="cursor" selected>Cursor (~/.cursor/mcp.json)</option><option value="claude_desktop">Claude Desktop (~/Library/Application Support/Claude/claude_desktop_config.json)</option><option value="claude_code">Claude Code (.mcp.json / ~/.claude.json)</option><option value="vscode">VS Code (.vscode/mcp.json (&quot;servers&quot;))</option><option value="windsurf">Windsurf (~/.codeium/windsurf/mcp_config.json)</option><option value="antigravity">Antigravity (~/.gemini/config/mcp_config.json)</option>
+            </select>
+          </div>
+          <textarea id="config_input" spellcheck="false" aria-label="MCP JSON Config"></textarea>
+          <label class="sub-lbl" for="tools_input">Optional tools/list check (60 / 64 / 128-char limits · server_key: tool1, tool2)</label>
+          <textarea id="tools_input" spellcheck="false"></textarea>
+        </div>
+
+        <div>
+          <div class="kpi-row">
+            <div class="kpi"><div class="n" id="k_pass" style="color:var(--pass);">0</div><div class="t">PASS</div></div>
+            <div class="kpi"><div class="n" id="k_warn" style="color:var(--warn);">0</div><div class="t">WARN</div></div>
+            <div class="kpi"><div class="n" id="k_fail" style="color:var(--fail);">0</div><div class="t">FAIL</div></div>
+            <div class="kpi"><div class="n" id="k_exit">0</div><div class="t">EXIT</div></div>
+          </div>
+          <div class="findings" id="findings_list"></div>
+
+          <div class="tabs">
+            <button class="tab active" id="tab_fix" type="button" onclick="switchTab('fix')">Pro Preview: --fix</button>
+            <button class="tab" id="tab_budget" type="button" onclick="switchTab('budget')">Pro Preview: --budget</button>
+          </div>
+          <div id="pane_fix" class="tab-pane active">
+            <pre class="codebox" id="fix_json" style="max-height:175px;"></pre>
+          </div>
+          <div id="pane_budget" class="tab-pane">
+            <pre class="codebox" id="budget_box"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Broken vs. Production-Safe MCP JSON</h2>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>✗ Broken Config (ENOENT ($PATH Trap))</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;docs-lookup&quot;: {
+      &quot;command&quot;: &quot;npx&quot;,
+      &quot;args&quot;: [&quot;-y&quot;, &quot;@upstash/context7-mcp@latest&quot;]
+    },
+    &quot;python-runner&quot;: {
+      &quot;command&quot;: &quot;uvx&quot;,
+      &quot;args&quot;: [&quot;mcp-server-sentry&quot;]
+    }
+  }
+}</pre>
+        </div>
+        <div class="compare-col good">
+          <h3>✓ Verified Working Config</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;docs-lookup&quot;: {
+      &quot;command&quot;: &quot;/opt/homebrew/bin/npx&quot;,
+      &quot;args&quot;: [&quot;-y&quot;, &quot;@upstash/context7-mcp@latest&quot;]
+    },
+    &quot;python-runner&quot;: {
+      &quot;command&quot;: &quot;/Users/dev/.local/bin/uvx&quot;,
+      &quot;args&quot;: [&quot;mcp-server-sentry&quot;]
+    }
+  }
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>3. Technical Root Cause &amp; Step-by-Step Fix</h2>
+      </div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">POSIX <code>ENOENT</code> (Error No Entry) comes directly from <code>execve(2)</code>, not from the MCP protocol itself. Desktop apps spawned by macOS <code>launchd</code> never source interactive shell managers such as NVM (<code>~/.nvm/versions/node/...</code>), Apple Silicon Homebrew (<code>/opt/homebrew/bin</code>), Volta (<code>~/.volta/bin</code>), or Astral&#x27;s <code>uv</code> (<code>~/.local/bin</code>).</p><p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">Even trickier: many <code>npx</code> scripts begin with <code>#!/usr/bin/env node</code>. If you hardcode <code>/Users/you/.nvm/versions/node/v22.12.0/bin/npx</code> without ensuring <code>node</code> is also discoverable in <code>env.PATH</code>, the wrapper starts and immediately exits with <code>env: node: No such file or directory</code>.</p>
+      <ol class="steps-list">
+        <li>Open your regular terminal and run <code>which npx node uvx</code> to print the exact binary locations managed by Homebrew, NVM, fnm, or uv.</li><li>Replace bare <code>&quot;command&quot;: &quot;npx&quot;</code> or <code>&quot;command&quot;: &quot;uvx&quot;</code> strings in <code>mcp.json</code> / <code>claude_desktop_config.json</code> with the full absolute path starting with <code>/</code>.</li><li>If you use NVM or Volta, add <code>&quot;PATH&quot;: &quot;/Users/you/.nvm/versions/node/v22.12.0/bin:/usr/bin:/bin&quot;</code> inside the server&#x27;s <code>&quot;env&quot;</code> block so <code>#!/usr/bin/env node</code> resolves cleanly.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>4. Catch Live stdio Crashes &amp; Auto-Fix Across All Your IDEs</h2>
+      </div>
+      <div class="cta-grid">
+        <div class="cta-card">
+          <div>
+            <h3>Step A — Free Active stdio &amp; HTTP Probe (CLI)</h3>
+            <p>Browser sandboxes cannot spawn local child processes to catch stdout JSON-RPC corruption or live TCP/TLS failures. Run the zero-dependency Python CLI:</p>
+            <code class="cmd-pill">git clone https://github.com/liuzhi1108-bot/mcp-doctor.git &amp;&amp; cd mcp-doctor &amp;&amp; pip install -e . &amp;&amp; mcp-doctor --probe</code>
+          </div>
+          <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">GitHub CLI (MIT Free) →</a>
+        </div>
+
+        <div class="cta-card">
+          <div>
+            <h3>Step B — Free MCP Troubleshooting Cheat Sheet ($0)</h3>
+            <p>Grab the 1-page PDF + Markdown quick reference: 8 silent MCP traps, client config file locations, and the 60/64/128-character tool prefix formula.</p>
+          </div>
+          <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_01_spawn-npx-enoent&amp;utm_content=funnel_cheatsheet" target="_blank" rel="noopener">Download Free Cheat Sheet ($0) →</a>
+        </div>
+
+        <div class="cta-card pro">
+          <div>
+            <h3>Step C — Automate with mcp-doctor Pro (--fix &amp; --sync)</h3>
+            <p>mcp-doctor Pro&#x27;s <code>--fix</code> probes your real login shell PATH, rewrites bare <code>npx</code>/<code>uvx</code>/<code>node</code> entries into verified absolute binary paths with timestamped backups, and <code>--sync</code> propagates those paths across Cursor, Claude Desktop, Windsurf, and VS Code.</p>
+            <code class="cmd-pill">mcp-doctor --fix --sync --budget</code>
+          </div>
+          <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_01_spawn-npx-enoent&amp;utm_content=funnel_pro" target="_blank" rel="noopener">Compare Free vs Pro →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>5. Frequently Asked Questions (MCP)</h2>
+      </div>
+      <div class="faq-item"><h3>Why does launching Cursor from the terminal (`cursor .`) temporarily hide spawn npx ENOENT?</h3><p>Launching <code>cursor .</code> from an interactive Zsh or Bash prompt passes your current terminal environment variables down to the child GUI process. As soon as you reboot or click the Cursor icon in the macOS Dock, the error returns unless absolute paths are pinned in <code>mcp.json</code>.</p></div><div class="faq-item"><h3>Does upgrading Node via NVM break hardcoded absolute npx paths?</h3><p>Yes — uninstalling an older Node version under <code>~/.nvm/versions/node/</code> invalidates version-pinned paths. Using Homebrew (<code>/opt/homebrew/bin/npx</code>), a stable symlink, or re-running <code>mcp-doctor Pro --fix</code> after Node upgrades prevents stale path breakage.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Server-Specific Deep Dives &amp; Companion Error Pillars</h2>
+      </div>
+      <div class="link-grid">
+        <a class="guide-link" href="../context7-mcp/"><strong>Context7 MCP</strong> — Context7 NVM/Volta ENOENT<small>@upstash/context7-mcp@latest</small></a>
+        <a class="guide-link" href="../chrome-devtools-mcp/"><strong>Chrome DevTools MCP</strong> — Chrome DevTools PATH &amp; URL<small>chrome-devtools-mcp@latest</small></a>
+        <a class="guide-link" href="../filesystem-mcp/"><strong>Filesystem MCP</strong> — Filesystem Relative Path Trap<small>@modelcontextprotocol/server-filesystem</small></a>
+        <a class="guide-link" href="../serena-mcp/"><strong>Serena AST MCP</strong> — Serena uvx PATH &amp; --project<small>git+https://github.com/oraios/serena</small></a>
+        <a class="guide-link" href="../sentry-mcp/"><strong>Sentry MCP Server</strong> — Sentry uvx ENOENT &amp; Token<small>mcp-server-sentry</small></a>
+        <a class="guide-link" href="../github-mcp-server/">GitHub MCP Server: GitHub PAT &amp; -32000 Crash<small>@modelcontextprotocol/server-github</small></a>
+        <a class="guide-link" href="../playwright-mcp/">Playwright MCP: Playwright Windows cmd /c<small>@playwright/mcp@latest</small></a>
+        <a class="guide-link" href="../supabase-mcp/">Supabase MCP: Supabase 60-Char Drop &amp; PAT<small>@supabase/mcp-server-supabase@latest</small></a>
+        <a class="guide-link" href="../notion-mcp/">Notion MCP Server: Notion JSON Header &amp; -32000<small>@notionhq/notion-mcp-server</small></a>
+        <a class="guide-link" href="../postgres-mcp/">PostgreSQL MCP Server: Postgres URI &amp; Empty Password<small>@modelcontextprotocol/server-postgres</small></a>
+        <a class="guide-link" href="../linear-mcp/">Linear MCP Server: Linear Remote URL &amp; VS Code Root<small>https://mcp.linear.app/mcp</small></a>
+        <a class="guide-link" href="../figma-mcp/">Figma Dev Mode &amp; Developer MCP: Figma Local HTTP &amp; API Key<small>http://127.0.0.1:3845/mcp / figma-developer-mcp</small></a>
+        <a class="guide-link" href="../firecrawl-mcp/">Firecrawl Scraper MCP: Firecrawl Windows &amp; API Key<small>firecrawl-mcp</small></a>
+        <a class="guide-link" href="../cloudflare-mcp/">Cloudflare Workers &amp; Edge MCP: Cloudflare 28-Tool Budget &amp; Prefix<small>@cloudflare/mcp-server-cloudflare</small></a>
+        <a class="guide-link" href="../slack-mcp/">Slack MCP Server: Slack Bot Token &amp; Empty Team ID<small>@modelcontextprotocol/server-slack</small></a>
+        <a class="guide-link" href="../aws-mcp/">AWS Labs MCP Server: AWS uvx PATH, Profile &amp; 64-Char Drop<small>awslabs.core-mcp-server@latest</small></a>
+        <a class="guide-link" href="../mcp-error-32000-connection-closed/">Core Pillar: Diagnose &amp; Fix &quot;MCP error -32000: Connection closed&quot; on stdio MCP Servers<small>Error -32000 (Pipe Closed)</small></a>
+        <a class="guide-link" href="../windows-cmd-enoent/">Core Pillar: Fix Windows 11/10 MCP Startup Failures: npx.cmd Wrappers, uvx.exe &amp; Backslash Escaping<small>Windows cmd /c &amp; Paths</small></a>
+        <a class="guide-link" href="../token-budget-silent-tool-drop/">Core Pillar: Why MCP Tools Silently Disappear (60 / 64 / 128-Char Limits) &amp; How to Cut Schema Token Bloat<small>60/64/128 Limit &amp; Tokens</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../spawn-npx-enoent/">ENOENT Guide</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../windows-cmd-enoent/">Windows cmd /c</a> · <a href="../token-budget-silent-tool-drop/">Token Budget</a> · <a href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_01_spawn-npx-enoent&amp;utm_content=funnel_pro" target="_blank" rel="noopener">mcp-doctor Pro</a></span>
+    </footer>
+  </main>
+
+  <script>window.PAGE_PRESETS = {"broken": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"docs-lookup\": {\n      \"command\": \"npx\",\n      \"args\": [\"-y\", \"@upstash/context7-mcp@latest\"]\n    },\n    \"python-runner\": {\n      \"command\": \"uvx\",\n      \"args\": [\"mcp-server-sentry\"]\n    }\n  }\n}", "tools": ""}, "fixed": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"docs-lookup\": {\n      \"command\": \"/opt/homebrew/bin/npx\",\n      \"args\": [\"-y\", \"@upstash/context7-mcp@latest\"]\n    },\n    \"python-runner\": {\n      \"command\": \"/Users/dev/.local/bin/uvx\",\n      \"args\": [\"mcp-server-sentry\"]\n    }\n  }\n}", "tools": ""}};</script>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>

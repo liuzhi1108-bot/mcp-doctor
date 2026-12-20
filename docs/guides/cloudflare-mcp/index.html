@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix Cloudflare MCP Missing Tools (60/128-Char Limit) &amp; 28-Tool Token Bloat</title>
+  <meta name="description" content="Fix @cloudflare/mcp-server-cloudflare &amp; mcp.cloudflare.com tool truncation in Cursor &amp; Claude Code, and cut 6,000+ context token overhead across Workers, D1 &amp; R2." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/cloudflare-mcp/" />
+  <meta property="og:title" content="Fix Cloudflare MCP Missing Tools (60/128-Char Limit) &amp; 28-Tool Token Bloat" />
+  <meta property="og:description" content="Fix @cloudflare/mcp-server-cloudflare &amp; mcp.cloudflare.com tool truncation in Cursor &amp; Claude Code, and cut 6,000+ context token overhead across Workers, D1 &amp; R2." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/cloudflare-mcp/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "60/64/128 Limit & Tokens", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/token-budget-silent-tool-drop/"}, {"@type": "ListItem", "position": 3, "name": "Fix Cloudflare MCP Silently Dropped Tools & Heavy Context Token Overhead", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/cloudflare-mcp/"}]}, {"@type": "TechArticle", "headline": "Fix Cloudflare MCP Silently Dropped Tools & Heavy Context Token Overhead", "description": "Fix @cloudflare/mcp-server-cloudflare & mcp.cloudflare.com tool truncation in Cursor & Claude Code, and cut 6,000+ context token overhead across Workers, D1 & R2.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/cloudflare-mcp/", "inLanguage": "en"}, {"@type": "SoftwareApplication", "name": "mcp-doctor", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "softwareVersion": "0.4.0", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why does `mcp-remote` fail with `spawn npx ENOENT` when connecting to Cloudflare?", "acceptedAnswer": {"@type": "Answer", "text": "`mcp-remote` is still launched locally via `npx`. Always pin `/opt/homebrew/bin/npx` (or switch directly to `\"url\": \"https://mcp.cloudflare.com/mcp\"` on clients with native Streamable HTTP OAuth)."}}, {"@type": "Question", "name": "How does Cloudflare's Code Mode reduce MCP token usage?", "acceptedAnswer": {"@type": "Answer", "text": "Code Mode collapses dozens of individual REST API tool definitions into compact search-and-execute primitives, drastically reducing `tools/list` schema tokens."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_18_cloudflare-mcp&amp;utm_content=topbar_cheatsheet" target="_blank" rel="noopener">Free Cheat Sheet ($0)</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_18_cloudflare-mcp&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <a href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a> / <span>Cloudflare Workers &amp; Edge MCP</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix Cloudflare MCP Silently Dropped Tools &amp; Heavy Context Token Overhead</h1>
+      <p class="lead">Cloudflare spans Workers, KV, R2, D1, Queues, and DNS — making monolithic Cloudflare MCP setups prime offenders for 60/64-character tool truncation and 6,000+ per-turn schema token burn.</p>
+      <div class="meta-pills"><span class="badge">Package: @cloudflare/mcp-server-cloudflare</span><span class="badge">Remote: mcp.cloudflare.com</span><span class="badge">Tools: ~28 (~5.9k tokens)</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Validate Your Cloudflare Workers &amp; Edge MCP Config Live (100% Offline in Browser)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('broken')">Load Fault Example</button>
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('fixed')">Load Working Fix</button>
+          <button class="btn btn-sm btn-primary" type="button" onclick="runPageDiagnosis()">Run Diagnosis</button>
+        </div>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Pre-filled fault: 52-character descriptive key <code>cloudflare_workers_kv_r2_d1_production_edge_account</code> combined with <code>workers_observability_query_invocation_logs</code> (<code>52 + 43 = 95 &gt; 60/64</code>) and <code>102</code>-char Claude Code prefix near-ceiling. Paste your own config below — tokens never leave your browser.</p>
+
+      <div class="checker-grid" style="margin-bottom:0;">
+        <div>
+          <div class="controls">
+            <select id="client_select" aria-label="MCP Client" onchange="runPageDiagnosis()">
+              <option value="cursor" selected>Cursor (~/.cursor/mcp.json)</option><option value="claude_desktop">Claude Desktop (~/Library/Application Support/Claude/claude_desktop_config.json)</option><option value="claude_code">Claude Code (.mcp.json / ~/.claude.json)</option><option value="vscode">VS Code (.vscode/mcp.json (&quot;servers&quot;))</option><option value="windsurf">Windsurf (~/.codeium/windsurf/mcp_config.json)</option><option value="antigravity">Antigravity (~/.gemini/config/mcp_config.json)</option>
+            </select>
+          </div>
+          <textarea id="config_input" spellcheck="false" aria-label="MCP JSON Config"></textarea>
+          <label class="sub-lbl" for="tools_input">Optional tools/list check (60 / 64 / 128-char limits · server_key: tool1, tool2)</label>
+          <textarea id="tools_input" spellcheck="false"></textarea>
+        </div>
+
+        <div>
+          <div class="kpi-row">
+            <div class="kpi"><div class="n" id="k_pass" style="color:var(--pass);">0</div><div class="t">PASS</div></div>
+            <div class="kpi"><div class="n" id="k_warn" style="color:var(--warn);">0</div><div class="t">WARN</div></div>
+            <div class="kpi"><div class="n" id="k_fail" style="color:var(--fail);">0</div><div class="t">FAIL</div></div>
+            <div class="kpi"><div class="n" id="k_exit">0</div><div class="t">EXIT</div></div>
+          </div>
+          <div class="findings" id="findings_list"></div>
+
+          <div class="tabs">
+            <button class="tab active" id="tab_fix" type="button" onclick="switchTab('fix')">Pro Preview: --fix</button>
+            <button class="tab" id="tab_budget" type="button" onclick="switchTab('budget')">Pro Preview: --budget</button>
+          </div>
+          <div id="pane_fix" class="tab-pane active">
+            <pre class="codebox" id="fix_json" style="max-height:175px;"></pre>
+          </div>
+          <div id="pane_budget" class="tab-pane">
+            <pre class="codebox" id="budget_box"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Broken vs. Production-Safe Cloudflare Workers &amp; Edge MCP JSON</h2>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>✗ Broken Config (Cloudflare 28-Tool Budget &amp; Prefix)</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;cloudflare_workers_kv_r2_d1_production_edge_account&quot;: {
+      &quot;command&quot;: &quot;/opt/homebrew/bin/npx&quot;,
+      &quot;args&quot;: [&quot;-y&quot;, &quot;mcp-remote&quot;, &quot;https://observability.mcp.cloudflare.com/sse&quot;]
+    }
+  }
+}</pre>
+        </div>
+        <div class="compare-col good">
+          <h3>✓ Verified Working Config</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;cf-obs&quot;: {
+      &quot;command&quot;: &quot;/opt/homebrew/bin/npx&quot;,
+      &quot;args&quot;: [&quot;-y&quot;, &quot;mcp-remote&quot;, &quot;https://observability.mcp.cloudflare.com/sse&quot;]
+    }
+  }
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>3. Technical Root Cause &amp; Step-by-Step Fix</h2>
+      </div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">Cloudflare splits its remote MCP ecosystem into focused subdomains (<code>docs.mcp.cloudflare.com</code>, <code>bindings.mcp.cloudflare.com</code>, <code>observability.mcp.cloudflare.com</code>) plus unified Code Mode (<code>mcp.cloudflare.com/mcp</code>) specifically because registering every Cloudflare product tool at once floods ~28+ schemas (~5,900+ tokens) into every prompt.</p><p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">When teams register multiple Cloudflare subdomains using descriptive keys like <code>cloudflare_workers_kv_r2_d1_production_edge_account</code>, combined <code>server + tool</code> lengths hit 85–100+ characters — tripping both Cursor&#x27;s 60-character and Claude&#x27;s 64-character limits.</p>
+      <ol class="steps-list">
+        <li>Use 4–6 character server keys (<code>cf-doc</code>, <code>cf-obs</code>, <code>cf-d1</code>) so even 45-character observability tool names stay under Cursor&#x27;s 60-character limit (<code>6 + 43 = 49 &lt;= 60</code>).</li><li>Enable only the specific Cloudflare capability server your current repo needs (or Cloudflare&#x27;s Code Mode endpoint <code>https://mcp.cloudflare.com/mcp</code>) instead of mounting 4 separate Cloudflare servers globally.</li><li>Audit total schema overhead across all enabled servers with <code>mcp-doctor Pro --budget</code>.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>4. Catch Live stdio Crashes &amp; Auto-Fix Across All Your IDEs</h2>
+      </div>
+      <div class="cta-grid">
+        <div class="cta-card">
+          <div>
+            <h3>Step A — Free Active stdio &amp; HTTP Probe (CLI)</h3>
+            <p>Browser sandboxes cannot spawn local child processes to catch stdout JSON-RPC corruption or live TCP/TLS failures. Run the zero-dependency Python CLI:</p>
+            <code class="cmd-pill">git clone https://github.com/liuzhi1108-bot/mcp-doctor.git &amp;&amp; cd mcp-doctor &amp;&amp; pip install -e . &amp;&amp; mcp-doctor --probe</code>
+          </div>
+          <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">GitHub CLI (MIT Free) →</a>
+        </div>
+
+        <div class="cta-card">
+          <div>
+            <h3>Step B — Free MCP Troubleshooting Cheat Sheet ($0)</h3>
+            <p>Grab the 1-page PDF + Markdown quick reference: 8 silent MCP traps, client config file locations, and the 60/64/128-character tool prefix formula.</p>
+          </div>
+          <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_18_cloudflare-mcp&amp;utm_content=funnel_cheatsheet" target="_blank" rel="noopener">Download Free Cheat Sheet ($0) →</a>
+        </div>
+
+        <div class="cta-card pro">
+          <div>
+            <h3>Step C — Automate with mcp-doctor Pro (--budget &amp; --sync)</h3>
+            <p>Measure the exact token savings between monolithic Cloudflare MCP and modular single-product endpoints (<code>docs</code>, <code>workers-bindings</code>, <code>observability</code>) using <code>mcp-doctor Pro --budget</code>.</p>
+            <code class="cmd-pill">mcp-doctor --fix --sync --budget</code>
+          </div>
+          <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_18_cloudflare-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">Compare Free vs Pro →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>5. Frequently Asked Questions (Cloudflare Workers &amp; Edge MCP)</h2>
+      </div>
+      <div class="faq-item"><h3>Why does `mcp-remote` fail with `spawn npx ENOENT` when connecting to Cloudflare?</h3><p><code>mcp-remote</code> is still launched locally via <code>npx</code>. Always pin <code>/opt/homebrew/bin/npx</code> (or switch directly to <code>&quot;url&quot;: &quot;https://mcp.cloudflare.com/mcp&quot;</code> on clients with native Streamable HTTP OAuth).</p></div><div class="faq-item"><h3>How does Cloudflare&#x27;s Code Mode reduce MCP token usage?</h3><p>Code Mode collapses dozens of individual REST API tool definitions into compact search-and-execute primitives, drastically reducing <code>tools/list</code> schema tokens.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Related MCP Troubleshooting Guides (Pillar: 60/64/128 Limit &amp; Tokens)</h2>
+      </div>
+      <div class="link-grid">
+        <a class="guide-link" href="../token-budget-silent-tool-drop/"><strong>Core Architecture Pillar: 60/64/128 Limit &amp; Tokens</strong><small>Why MCP Tools Silently Disappear (60 / 64 / 128-Char Limits) &amp; How to Cut Schema Token Bloat</small></a>
+        <a class="guide-link" href="../supabase-mcp/">Supabase MCP — Supabase 60-Char Drop &amp; PAT<small>@supabase/mcp-server-supabase@latest</small></a>
+        <a class="guide-link" href="../aws-mcp/">AWS Labs MCP Server — AWS uvx PATH, Profile &amp; 64-Char Drop<small>awslabs.core-mcp-server@latest</small></a>
+        <a class="guide-link" href="../filesystem-mcp/">Filesystem MCP — Filesystem Relative Path Trap<small>@modelcontextprotocol/server-filesystem</small></a>
+        <a class="guide-link" href="../serena-mcp/">Serena AST MCP — Serena uvx PATH &amp; --project<small>git+https://github.com/oraios/serena</small></a>
+        <a class="guide-link" href="../notion-mcp/">Notion MCP Server — Notion JSON Header &amp; -32000<small>@notionhq/notion-mcp-server</small></a>
+        <a class="guide-link" href="../postgres-mcp/">PostgreSQL MCP Server — Postgres URI &amp; Empty Password<small>@modelcontextprotocol/server-postgres</small></a>
+        <a class="guide-link" href="../sentry-mcp/">Sentry MCP Server — Sentry uvx ENOENT &amp; Token<small>mcp-server-sentry</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../spawn-npx-enoent/">ENOENT Guide</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../windows-cmd-enoent/">Windows cmd /c</a> · <a href="../token-budget-silent-tool-drop/">Token Budget</a> · <a href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_18_cloudflare-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">mcp-doctor Pro</a></span>
+    </footer>
+  </main>
+
+  <script>window.PAGE_PRESETS = {"broken": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"cloudflare_workers_kv_r2_d1_production_edge_account\": {\n      \"command\": \"/opt/homebrew/bin/npx\",\n      \"args\": [\"-y\", \"mcp-remote\", \"https://observability.mcp.cloudflare.com/sse\"]\n    }\n  }\n}", "tools": "cloudflare_workers_kv_r2_d1_production_edge_account: workers_observability_query_invocation_logs, d1_database_execute_sql_query, r2_bucket_list_objects, workers_list"}, "fixed": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"cf-obs\": {\n      \"command\": \"/opt/homebrew/bin/npx\",\n      \"args\": [\"-y\", \"mcp-remote\", \"https://observability.mcp.cloudflare.com/sse\"]\n    }\n  }\n}", "tools": "cf-obs: workers_observability_query_invocation_logs, workers_list"}};</script>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>

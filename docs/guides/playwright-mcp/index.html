@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix Playwright MCP (@playwright/mcp) on Windows: npx ENOENT &amp; Profile Paths</title>
+  <meta name="description" content="Fix Microsoft @playwright/mcp spawn npx ENOENT on Windows 11/10 in Cursor &amp; Claude Desktop using cmd.exe /c and escaped --user-data-dir paths." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/playwright-mcp/" />
+  <meta property="og:title" content="Fix Playwright MCP (@playwright/mcp) on Windows: npx ENOENT &amp; Profile Paths" />
+  <meta property="og:description" content="Fix Microsoft @playwright/mcp spawn npx ENOENT on Windows 11/10 in Cursor &amp; Claude Desktop using cmd.exe /c and escaped --user-data-dir paths." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/playwright-mcp/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "Windows cmd /c & Paths", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/windows-cmd-enoent/"}, {"@type": "ListItem", "position": 3, "name": "Fix Playwright MCP (@playwright/mcp) Windows \"npx ENOENT\" & Profile Path Errors", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/playwright-mcp/"}]}, {"@type": "TechArticle", "headline": "Fix Playwright MCP (@playwright/mcp) Windows \"npx ENOENT\" & Profile Path Errors", "description": "Fix Microsoft @playwright/mcp spawn npx ENOENT on Windows 11/10 in Cursor & Claude Desktop using cmd.exe /c and escaped --user-data-dir paths.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/playwright-mcp/", "inLanguage": "en"}, {"@type": "SoftwareApplication", "name": "mcp-doctor", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "softwareVersion": "0.4.0", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why does Playwright MCP time out only on the very first run?", "acceptedAnswer": {"@type": "Answer", "text": "First run downloads `@playwright/mcp` from npm and may initialize browser binaries. Pre-running `npx -y @playwright/mcp@latest --help` in terminal caches the package locally so subsequent IDE handshakes finish in under 1 second."}}, {"@type": "Question", "name": "Should I run Playwright MCP alongside Chrome DevTools MCP at the same time?", "acceptedAnswer": {"@type": "Answer", "text": "Avoid enabling both simultaneously in the same workspace: together they register ~40 overlapping browser tools (~8,400+ schema tokens) and can fight over the same local Chrome debugging profile."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_07_playwright-mcp&amp;utm_content=topbar_cheatsheet" target="_blank" rel="noopener">Free Cheat Sheet ($0)</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_07_playwright-mcp&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <a href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a> / <span>Playwright MCP</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix Playwright MCP (@playwright/mcp) Windows &quot;npx ENOENT&quot; &amp; Profile Path Errors</h1>
+      <p class="lead">Microsoft&#x27;s @playwright/mcp server fails twice on Windows setups: first when bare npx hits the npx.cmd batch spawn barrier, and second when --user-data-dir or --output-dir uses relative or unescaped Windows paths.</p>
+      <div class="meta-pills"><span class="badge">Package: @playwright/mcp@latest</span><span class="badge">OS: Windows 11 / macOS</span><span class="badge">Tools: ~22 (~4.6k tokens)</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Validate Your Playwright MCP Config Live (100% Offline in Browser)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('broken')">Load Fault Example</button>
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('fixed')">Load Working Fix</button>
+          <button class="btn btn-sm btn-primary" type="button" onclick="runPageDiagnosis()">Run Diagnosis</button>
+        </div>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Pre-filled fault: Windows bare <code>&quot;npx&quot;</code> without <code>cmd.exe /c</code> plus relative <code>./pw-profile</code> argument for <code>--user-data-dir</code> (which attempts to write inside <code>C:\Windows\System32</code> or fails under GUI apps without a writable <code>cwd</code>). Paste your own config below — tokens never leave your browser.</p>
+
+      <div class="checker-grid" style="margin-bottom:0;">
+        <div>
+          <div class="controls">
+            <select id="client_select" aria-label="MCP Client" onchange="runPageDiagnosis()">
+              <option value="cursor" selected>Cursor (~/.cursor/mcp.json)</option><option value="claude_desktop">Claude Desktop (~/Library/Application Support/Claude/claude_desktop_config.json)</option><option value="claude_code">Claude Code (.mcp.json / ~/.claude.json)</option><option value="vscode">VS Code (.vscode/mcp.json (&quot;servers&quot;))</option><option value="windsurf">Windsurf (~/.codeium/windsurf/mcp_config.json)</option><option value="antigravity">Antigravity (~/.gemini/config/mcp_config.json)</option>
+            </select>
+          </div>
+          <textarea id="config_input" spellcheck="false" aria-label="MCP JSON Config"></textarea>
+          <label class="sub-lbl" for="tools_input">Optional tools/list check (60 / 64 / 128-char limits · server_key: tool1, tool2)</label>
+          <textarea id="tools_input" spellcheck="false"></textarea>
+        </div>
+
+        <div>
+          <div class="kpi-row">
+            <div class="kpi"><div class="n" id="k_pass" style="color:var(--pass);">0</div><div class="t">PASS</div></div>
+            <div class="kpi"><div class="n" id="k_warn" style="color:var(--warn);">0</div><div class="t">WARN</div></div>
+            <div class="kpi"><div class="n" id="k_fail" style="color:var(--fail);">0</div><div class="t">FAIL</div></div>
+            <div class="kpi"><div class="n" id="k_exit">0</div><div class="t">EXIT</div></div>
+          </div>
+          <div class="findings" id="findings_list"></div>
+
+          <div class="tabs">
+            <button class="tab active" id="tab_fix" type="button" onclick="switchTab('fix')">Pro Preview: --fix</button>
+            <button class="tab" id="tab_budget" type="button" onclick="switchTab('budget')">Pro Preview: --budget</button>
+          </div>
+          <div id="pane_fix" class="tab-pane active">
+            <pre class="codebox" id="fix_json" style="max-height:175px;"></pre>
+          </div>
+          <div id="pane_budget" class="tab-pane">
+            <pre class="codebox" id="budget_box"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Broken vs. Production-Safe Playwright MCP JSON</h2>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>✗ Broken Config (Playwright Windows cmd /c)</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;playwright&quot;: {
+      &quot;command&quot;: &quot;npx&quot;,
+      &quot;args&quot;: [
+        &quot;-y&quot;,
+        &quot;@playwright/mcp@latest&quot;,
+        &quot;--user-data-dir&quot;,
+        &quot;./pw-profile&quot;
+      ]
+    }
+  }
+}</pre>
+        </div>
+        <div class="compare-col good">
+          <h3>✓ Verified Working Config</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;playwright&quot;: {
+      &quot;command&quot;: &quot;C:\\Windows\\System32\\cmd.exe&quot;,
+      &quot;args&quot;: [
+        &quot;/c&quot;,
+        &quot;npx&quot;,
+        &quot;-y&quot;,
+        &quot;@playwright/mcp@latest&quot;,
+        &quot;--user-data-dir&quot;,
+        &quot;C:\\Users\\dev\\AppData\\Local\\ms-playwright\\mcp-profile&quot;
+      ]
+    }
+  }
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>3. Technical Root Cause &amp; Step-by-Step Fix</h2>
+      </div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">When Cursor or Claude Desktop starts <code>@playwright/mcp</code> on Windows, the process inherits the application installation folder (or <code>System32</code>) as its current working directory. Passing <code>--user-data-dir ./pw-profile</code> either triggers <code>EPERM: operation not permitted</code> when Chromium tries to create lockfiles in a protected directory, or scatters profile folders unpredictably.</p><p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">Additionally, if Chromium binaries haven&#x27;t been downloaded yet, Playwright prints download progress bars during first boot — slow networks can exceed the client&#x27;s initial 5–10s stdio handshake timeout unless browsers are pre-installed.</p>
+      <ol class="steps-list">
+        <li>Pre-install the Playwright Chromium binary once in PowerShell: <code>npx playwright install chromium</code> so MCP startup never blocks on a 150MB browser download.</li><li>Wrap <code>npx</code> via <code>&quot;command&quot;: &quot;C:\\Windows\\System32\\cmd.exe&quot;</code> with <code>&quot;args&quot;: [&quot;/c&quot;, &quot;npx&quot;, &quot;-y&quot;, &quot;@playwright/mcp@latest&quot;, ...]</code> on Windows (or <code>/opt/homebrew/bin/npx</code> on macOS).</li><li>Always pass an absolute, double-escaped directory to <code>--user-data-dir</code> or <code>--output-dir</code>.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>4. Catch Live stdio Crashes &amp; Auto-Fix Across All Your IDEs</h2>
+      </div>
+      <div class="cta-grid">
+        <div class="cta-card">
+          <div>
+            <h3>Step A — Free Active stdio &amp; HTTP Probe (CLI)</h3>
+            <p>Browser sandboxes cannot spawn local child processes to catch stdout JSON-RPC corruption or live TCP/TLS failures. Run the zero-dependency Python CLI:</p>
+            <code class="cmd-pill">git clone https://github.com/liuzhi1108-bot/mcp-doctor.git &amp;&amp; cd mcp-doctor &amp;&amp; pip install -e . &amp;&amp; mcp-doctor --probe</code>
+          </div>
+          <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">GitHub CLI (MIT Free) →</a>
+        </div>
+
+        <div class="cta-card">
+          <div>
+            <h3>Step B — Free MCP Troubleshooting Cheat Sheet ($0)</h3>
+            <p>Grab the 1-page PDF + Markdown quick reference: 8 silent MCP traps, client config file locations, and the 60/64/128-character tool prefix formula.</p>
+          </div>
+          <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_07_playwright-mcp&amp;utm_content=funnel_cheatsheet" target="_blank" rel="noopener">Download Free Cheat Sheet ($0) →</a>
+        </div>
+
+        <div class="cta-card pro">
+          <div>
+            <h3>Step C — Automate with mcp-doctor Pro (--fix, --sync &amp; --budget)</h3>
+            <p>Playwright MCP exposes ~22 browser actions (~4,600+ tokens). Use <code>mcp-doctor Pro --fix</code> to normalize paths and <code>--budget</code> to compare snapshot vs vision mode schema weight.</p>
+            <code class="cmd-pill">mcp-doctor --fix --sync --budget</code>
+          </div>
+          <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_07_playwright-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">Compare Free vs Pro →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>5. Frequently Asked Questions (Playwright MCP)</h2>
+      </div>
+      <div class="faq-item"><h3>Why does Playwright MCP time out only on the very first run?</h3><p>First run downloads <code>@playwright/mcp</code> from npm and may initialize browser binaries. Pre-running <code>npx -y @playwright/mcp@latest --help</code> in terminal caches the package locally so subsequent IDE handshakes finish in under 1 second.</p></div><div class="faq-item"><h3>Should I run Playwright MCP alongside Chrome DevTools MCP at the same time?</h3><p>Avoid enabling both simultaneously in the same workspace: together they register ~40 overlapping browser tools (~8,400+ schema tokens) and can fight over the same local Chrome debugging profile.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Related MCP Troubleshooting Guides (Pillar: Windows cmd /c &amp; Paths)</h2>
+      </div>
+      <div class="link-grid">
+        <a class="guide-link" href="../windows-cmd-enoent/"><strong>Core Architecture Pillar: Windows cmd /c &amp; Paths</strong><small>Fix Windows 11/10 MCP Startup Failures: npx.cmd Wrappers, uvx.exe &amp; Backslash Escaping</small></a>
+        <a class="guide-link" href="../firecrawl-mcp/">Firecrawl Scraper MCP — Firecrawl Windows &amp; API Key<small>firecrawl-mcp</small></a>
+        <a class="guide-link" href="../notion-mcp/">Notion MCP Server — Notion JSON Header &amp; -32000<small>@notionhq/notion-mcp-server</small></a>
+        <a class="guide-link" href="../postgres-mcp/">PostgreSQL MCP Server — Postgres URI &amp; Empty Password<small>@modelcontextprotocol/server-postgres</small></a>
+        <a class="guide-link" href="../sentry-mcp/">Sentry MCP Server — Sentry uvx ENOENT &amp; Token<small>mcp-server-sentry</small></a>
+        <a class="guide-link" href="../linear-mcp/">Linear MCP Server — Linear Remote URL &amp; VS Code Root<small>https://mcp.linear.app/mcp</small></a>
+        <a class="guide-link" href="../figma-mcp/">Figma Dev Mode &amp; Developer MCP — Figma Local HTTP &amp; API Key<small>http://127.0.0.1:3845/mcp / figma-developer-mcp</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../spawn-npx-enoent/">ENOENT Guide</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../windows-cmd-enoent/">Windows cmd /c</a> · <a href="../token-budget-silent-tool-drop/">Token Budget</a> · <a href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_07_playwright-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">mcp-doctor Pro</a></span>
+    </footer>
+  </main>
+
+  <script>window.PAGE_PRESETS = {"broken": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"playwright\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@playwright/mcp@latest\",\n        \"--user-data-dir\",\n        \"./pw-profile\"\n      ]\n    }\n  }\n}", "tools": ""}, "fixed": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"playwright\": {\n      \"command\": \"C:\\\\Windows\\\\System32\\\\cmd.exe\",\n      \"args\": [\n        \"/c\",\n        \"npx\",\n        \"-y\",\n        \"@playwright/mcp@latest\",\n        \"--user-data-dir\",\n        \"C:\\\\Users\\\\dev\\\\AppData\\\\Local\\\\ms-playwright\\\\mcp-profile\"\n      ]\n    }\n  }\n}", "tools": "playwright: browser_navigate, browser_click, browser_type, browser_snapshot, browser_take_screenshot, browser_wait_for"}};</script>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix Slack MCP (@modelcontextprotocol/server-slack) -32000 &amp; Token Errors</title>
+  <meta name="description" content="Fix @modelcontextprotocol/server-slack MCP error -32000 Connection closed caused by missing SLACK_TEAM_ID, xoxb-YOUR_TOKEN placeholders, and GUI npx PATH." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/slack-mcp/" />
+  <meta property="og:title" content="Fix Slack MCP (@modelcontextprotocol/server-slack) -32000 &amp; Token Errors" />
+  <meta property="og:description" content="Fix @modelcontextprotocol/server-slack MCP error -32000 Connection closed caused by missing SLACK_TEAM_ID, xoxb-YOUR_TOKEN placeholders, and GUI npx PATH." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/slack-mcp/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "Error -32000 (Pipe Closed)", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/mcp-error-32000-connection-closed/"}, {"@type": "ListItem", "position": 3, "name": "Fix Slack MCP (`@modelcontextprotocol/server-slack`) -32000 & `SLACK_TEAM_ID` Crash", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/slack-mcp/"}]}, {"@type": "TechArticle", "headline": "Fix Slack MCP (`@modelcontextprotocol/server-slack`) -32000 & `SLACK_TEAM_ID` Crash", "description": "Fix @modelcontextprotocol/server-slack MCP error -32000 Connection closed caused by missing SLACK_TEAM_ID, xoxb-YOUR_TOKEN placeholders, and GUI npx PATH.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/slack-mcp/", "inLanguage": "en"}, {"@type": "SoftwareApplication", "name": "mcp-doctor", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "softwareVersion": "0.4.0", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Where do I find `SLACK_TEAM_ID`?", "acceptedAnswer": {"@type": "Answer", "text": "Open Slack in a web browser: the URL looks like `https://app.slack.com/client/T0123ABCDEF/C0456...` — the `T...` segment is your `SLACK_TEAM_ID`."}}, {"@type": "Question", "name": "How do I stop the AI agent from reading every public channel in my Slack workspace?", "acceptedAnswer": {"@type": "Answer", "text": "Add `\"SLACK_CHANNEL_IDS\": \"C01234567,C08910111\"` inside the `\"env\"` block to whitelist specific channels only."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_19_slack-mcp&amp;utm_content=topbar_cheatsheet" target="_blank" rel="noopener">Free Cheat Sheet ($0)</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_19_slack-mcp&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <a href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a> / <span>Slack MCP Server</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix Slack MCP (`@modelcontextprotocol/server-slack`) -32000 &amp; `SLACK_TEAM_ID` Crash</h1>
+      <p class="lead">The Slack MCP server requires BOTH a valid xoxb- Bot User OAuth Token AND a T0... workspace SLACK_TEAM_ID at startup — leaving either one empty or placeholder-filled immediately kills the stdio pipe with -32000.</p>
+      <div class="meta-pills"><span class="badge">Package: @modelcontextprotocol/server-slack</span><span class="badge">Env: SLACK_BOT_TOKEN + SLACK_TEAM_ID</span><span class="badge">Tools: ~8 (~1.7k tokens)</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Validate Your Slack MCP Server Config Live (100% Offline in Browser)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('broken')">Load Fault Example</button>
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('fixed')">Load Working Fix</button>
+          <button class="btn btn-sm btn-primary" type="button" onclick="runPageDiagnosis()">Run Diagnosis</button>
+        </div>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Pre-filled fault: Placeholder <code>&quot;SLACK_BOT_TOKEN&quot;: &quot;xoxb-YOUR_BOT_TOKEN&quot;</code> paired with empty <code>&quot;SLACK_TEAM_ID&quot;: &quot;&quot;</code> and bare <code>&quot;npx&quot;</code>. Paste your own config below — tokens never leave your browser.</p>
+
+      <div class="checker-grid" style="margin-bottom:0;">
+        <div>
+          <div class="controls">
+            <select id="client_select" aria-label="MCP Client" onchange="runPageDiagnosis()">
+              <option value="cursor">Cursor (~/.cursor/mcp.json)</option><option value="claude_desktop" selected>Claude Desktop (~/Library/Application Support/Claude/claude_desktop_config.json)</option><option value="claude_code">Claude Code (.mcp.json / ~/.claude.json)</option><option value="vscode">VS Code (.vscode/mcp.json (&quot;servers&quot;))</option><option value="windsurf">Windsurf (~/.codeium/windsurf/mcp_config.json)</option><option value="antigravity">Antigravity (~/.gemini/config/mcp_config.json)</option>
+            </select>
+          </div>
+          <textarea id="config_input" spellcheck="false" aria-label="MCP JSON Config"></textarea>
+          <label class="sub-lbl" for="tools_input">Optional tools/list check (60 / 64 / 128-char limits · server_key: tool1, tool2)</label>
+          <textarea id="tools_input" spellcheck="false"></textarea>
+        </div>
+
+        <div>
+          <div class="kpi-row">
+            <div class="kpi"><div class="n" id="k_pass" style="color:var(--pass);">0</div><div class="t">PASS</div></div>
+            <div class="kpi"><div class="n" id="k_warn" style="color:var(--warn);">0</div><div class="t">WARN</div></div>
+            <div class="kpi"><div class="n" id="k_fail" style="color:var(--fail);">0</div><div class="t">FAIL</div></div>
+            <div class="kpi"><div class="n" id="k_exit">0</div><div class="t">EXIT</div></div>
+          </div>
+          <div class="findings" id="findings_list"></div>
+
+          <div class="tabs">
+            <button class="tab active" id="tab_fix" type="button" onclick="switchTab('fix')">Pro Preview: --fix</button>
+            <button class="tab" id="tab_budget" type="button" onclick="switchTab('budget')">Pro Preview: --budget</button>
+          </div>
+          <div id="pane_fix" class="tab-pane active">
+            <pre class="codebox" id="fix_json" style="max-height:175px;"></pre>
+          </div>
+          <div id="pane_budget" class="tab-pane">
+            <pre class="codebox" id="budget_box"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Broken vs. Production-Safe Slack MCP Server JSON</h2>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>✗ Broken Config (Slack Bot Token &amp; Empty Team ID)</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;slack&quot;: {
+      &quot;command&quot;: &quot;npx&quot;,
+      &quot;args&quot;: [&quot;-y&quot;, &quot;@modelcontextprotocol/server-slack&quot;],
+      &quot;env&quot;: {
+        &quot;SLACK_BOT_TOKEN&quot;: &quot;xoxb-YOUR_BOT_TOKEN&quot;,
+        &quot;SLACK_TEAM_ID&quot;: &quot;&quot;
+      }
+    }
+  }
+}</pre>
+        </div>
+        <div class="compare-col good">
+          <h3>✓ Verified Working Config</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;slack&quot;: {
+      &quot;command&quot;: &quot;/opt/homebrew/bin/npx&quot;,
+      &quot;args&quot;: [&quot;-y&quot;, &quot;@modelcontextprotocol/server-slack&quot;],
+      &quot;env&quot;: {
+        &quot;SLACK_BOT_TOKEN&quot;: &quot;xoxb-live-workspace-bot-credential&quot;,
+        &quot;SLACK_TEAM_ID&quot;: &quot;T0123456789&quot;
+      }
+    }
+  }
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>3. Technical Root Cause &amp; Step-by-Step Fix</h2>
+      </div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;"><code>@modelcontextprotocol/server-slack</code> checks <code>process.env.SLACK_BOT_TOKEN</code> and <code>process.env.SLACK_TEAM_ID</code> before calling <code>server.connect(transport)</code>. If <code>SLACK_TEAM_ID</code> is omitted or <code>&quot;&quot;</code>, the Node script throws an uncaught startup error and exits, which Claude Desktop reports generically as <code>MCP error -32000: Connection closed</code>.</p><p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">Also double-check token prefixes: Slack App-Level tokens (<code>xapp-...</code>) and User tokens (<code>xoxp-...</code>) often lack the exact Bot OAuth scopes (<code>channels:history</code>, <code>channels:read</code>, <code>chat:write</code>, <code>users:read</code>) expected by a <code>xoxb-...</code> Bot token.</p>
+      <ol class="steps-list">
+        <li>Copy your Slack Workspace Team ID (starts with <code>T</code>, visible in your browser URL <code>app.slack.com/client/T01234567/...</code>) into <code>&quot;SLACK_TEAM_ID&quot;</code>.</li><li>Install your Slack App to the workspace and paste the <code>xoxb-...</code> Bot User OAuth Token into <code>&quot;SLACK_BOT_TOKEN&quot;</code> (optionally set <code>SLACK_CHANNEL_IDS</code> to restrict channel visibility).</li><li>Pin <code>/opt/homebrew/bin/npx</code> in <code>&quot;command&quot;</code> and verify startup via <code>mcp-doctor --probe</code>.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>4. Catch Live stdio Crashes &amp; Auto-Fix Across All Your IDEs</h2>
+      </div>
+      <div class="cta-grid">
+        <div class="cta-card">
+          <div>
+            <h3>Step A — Free Active stdio &amp; HTTP Probe (CLI)</h3>
+            <p>Browser sandboxes cannot spawn local child processes to catch stdout JSON-RPC corruption or live TCP/TLS failures. Run the zero-dependency Python CLI:</p>
+            <code class="cmd-pill">git clone https://github.com/liuzhi1108-bot/mcp-doctor.git &amp;&amp; cd mcp-doctor &amp;&amp; pip install -e . &amp;&amp; mcp-doctor --probe</code>
+          </div>
+          <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">GitHub CLI (MIT Free) →</a>
+        </div>
+
+        <div class="cta-card">
+          <div>
+            <h3>Step B — Free MCP Troubleshooting Cheat Sheet ($0)</h3>
+            <p>Grab the 1-page PDF + Markdown quick reference: 8 silent MCP traps, client config file locations, and the 60/64/128-character tool prefix formula.</p>
+          </div>
+          <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_19_slack-mcp&amp;utm_content=funnel_cheatsheet" target="_blank" rel="noopener">Download Free Cheat Sheet ($0) →</a>
+        </div>
+
+        <div class="cta-card pro">
+          <div>
+            <h3>Step C — Automate with mcp-doctor Pro (--probe, --fix &amp; --bundle)</h3>
+            <p>Never paste raw <code>mcp.json</code> containing live <code>xoxb-</code> Slack tokens into support threads. <code>mcp-doctor Pro --bundle</code> strips and masks every credential while preserving exact error findings.</p>
+            <code class="cmd-pill">mcp-doctor --fix --sync --budget</code>
+          </div>
+          <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_19_slack-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">Compare Free vs Pro →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>5. Frequently Asked Questions (Slack MCP Server)</h2>
+      </div>
+      <div class="faq-item"><h3>Where do I find `SLACK_TEAM_ID`?</h3><p>Open Slack in a web browser: the URL looks like <code>https://app.slack.com/client/T0123ABCDEF/C0456...</code> — the <code>T...</code> segment is your <code>SLACK_TEAM_ID</code>.</p></div><div class="faq-item"><h3>How do I stop the AI agent from reading every public channel in my Slack workspace?</h3><p>Add <code>&quot;SLACK_CHANNEL_IDS&quot;: &quot;C01234567,C08910111&quot;</code> inside the <code>&quot;env&quot;</code> block to whitelist specific channels only.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Related MCP Troubleshooting Guides (Pillar: Error -32000 (Pipe Closed))</h2>
+      </div>
+      <div class="link-grid">
+        <a class="guide-link" href="../mcp-error-32000-connection-closed/"><strong>Core Architecture Pillar: Error -32000 (Pipe Closed)</strong><small>Diagnose &amp; Fix &quot;MCP error -32000: Connection closed&quot; on stdio MCP Servers</small></a>
+        <a class="guide-link" href="../github-mcp-server/">GitHub MCP Server — GitHub PAT &amp; -32000 Crash<small>@modelcontextprotocol/server-github</small></a>
+        <a class="guide-link" href="../notion-mcp/">Notion MCP Server — Notion JSON Header &amp; -32000<small>@notionhq/notion-mcp-server</small></a>
+        <a class="guide-link" href="../postgres-mcp/">PostgreSQL MCP Server — Postgres URI &amp; Empty Password<small>@modelcontextprotocol/server-postgres</small></a>
+        <a class="guide-link" href="../linear-mcp/">Linear MCP Server — Linear Remote URL &amp; VS Code Root<small>https://mcp.linear.app/mcp</small></a>
+        <a class="guide-link" href="../figma-mcp/">Figma Dev Mode &amp; Developer MCP — Figma Local HTTP &amp; API Key<small>http://127.0.0.1:3845/mcp / figma-developer-mcp</small></a>
+        <a class="guide-link" href="../cloudflare-mcp/">Cloudflare Workers &amp; Edge MCP — Cloudflare 28-Tool Budget &amp; Prefix<small>@cloudflare/mcp-server-cloudflare</small></a>
+        <a class="guide-link" href="../aws-mcp/">AWS Labs MCP Server — AWS uvx PATH, Profile &amp; 64-Char Drop<small>awslabs.core-mcp-server@latest</small></a>
+        <a class="guide-link" href="../context7-mcp/">Context7 MCP — Context7 NVM/Volta ENOENT<small>@upstash/context7-mcp@latest</small></a>
+        <a class="guide-link" href="../playwright-mcp/">Playwright MCP — Playwright Windows cmd /c<small>@playwright/mcp@latest</small></a>
+        <a class="guide-link" href="../supabase-mcp/">Supabase MCP — Supabase 60-Char Drop &amp; PAT<small>@supabase/mcp-server-supabase@latest</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../spawn-npx-enoent/">ENOENT Guide</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../windows-cmd-enoent/">Windows cmd /c</a> · <a href="../token-budget-silent-tool-drop/">Token Budget</a> · <a href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_19_slack-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">mcp-doctor Pro</a></span>
+    </footer>
+  </main>
+
+  <script>window.PAGE_PRESETS = {"broken": {"client": "claude_desktop", "config": "{\n  \"mcpServers\": {\n    \"slack\": {\n      \"command\": \"npx\",\n      \"args\": [\"-y\", \"@modelcontextprotocol/server-slack\"],\n      \"env\": {\n        \"SLACK_BOT_TOKEN\": \"xoxb-YOUR_BOT_TOKEN\",\n        \"SLACK_TEAM_ID\": \"\"\n      }\n    }\n  }\n}", "tools": ""}, "fixed": {"client": "claude_desktop", "config": "{\n  \"mcpServers\": {\n    \"slack\": {\n      \"command\": \"/opt/homebrew/bin/npx\",\n      \"args\": [\"-y\", \"@modelcontextprotocol/server-slack\"],\n      \"env\": {\n        \"SLACK_BOT_TOKEN\": \"xoxb-live-workspace-bot-credential\",\n        \"SLACK_TEAM_ID\": \"T0123456789\"\n      }\n    }\n  }\n}", "tools": "slack: slack_list_channels, slack_post_message, slack_reply_to_thread, slack_add_reaction, slack_get_channel_history"}};</script>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>

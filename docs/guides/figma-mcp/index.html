@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix Figma MCP (127.0.0.1:3845 &amp; figma-developer-mcp) Connection &amp; Key Errors</title>
+  <meta name="description" content="Fix Figma Desktop Dev Mode MCP (http://127.0.0.1:3845/mcp) connection refused / missing http:// scheme and figma-developer-mcp placeholder FIGMA_API_KEY." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/figma-mcp/" />
+  <meta property="og:title" content="Fix Figma MCP (127.0.0.1:3845 &amp; figma-developer-mcp) Connection &amp; Key Errors" />
+  <meta property="og:description" content="Fix Figma Desktop Dev Mode MCP (http://127.0.0.1:3845/mcp) connection refused / missing http:// scheme and figma-developer-mcp placeholder FIGMA_API_KEY." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/figma-mcp/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "Error -32000 (Pipe Closed)", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/mcp-error-32000-connection-closed/"}, {"@type": "ListItem", "position": 3, "name": "Fix Figma MCP (`127.0.0.1:3845/mcp` & `figma-developer-mcp`) Connection Failures", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/figma-mcp/"}]}, {"@type": "TechArticle", "headline": "Fix Figma MCP (`127.0.0.1:3845/mcp` & `figma-developer-mcp`) Connection Failures", "description": "Fix Figma Desktop Dev Mode MCP (http://127.0.0.1:3845/mcp) connection refused / missing http:// scheme and figma-developer-mcp placeholder FIGMA_API_KEY.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/figma-mcp/", "inLanguage": "en"}, {"@type": "SoftwareApplication", "name": "mcp-doctor", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "softwareVersion": "0.4.0", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why does `http://127.0.0.1:3845/mcp` stop working every morning?", "acceptedAnswer": {"@type": "Answer", "text": "Port `3845` is hosted inside the Figma Desktop Electron process itself. If Figma Desktop was quit overnight, `127.0.0.1:3845` is closed until you launch Figma Desktop again (or switch to `https://mcp.figma.com/mcp`)."}}, {"@type": "Question", "name": "Why shouldn't I pass `--figma-api-key=figd_...` in CLI `args`?", "acceptedAnswer": {"@type": "Answer", "text": "Passing tokens via `args` exposes your `figd_` secret in process listings; prefer `env.FIGMA_API_KEY` when using `figma-developer-mcp`."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_16_figma-mcp&amp;utm_content=topbar_cheatsheet" target="_blank" rel="noopener">Free Cheat Sheet ($0)</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_16_figma-mcp&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <a href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a> / <span>Figma Dev Mode &amp; Developer MCP</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix Figma MCP (`127.0.0.1:3845/mcp` &amp; `figma-developer-mcp`) Connection Failures</h1>
+      <p class="lead">Developers routinely mix up Figma&#x27;s two incompatible MCP setups: the official Figma Desktop local HTTP server on port 3845 and the stdio figma-developer-mcp package requiring a Personal Access Token.</p>
+      <div class="meta-pills"><span class="badge">Desktop URL: http://127.0.0.1:3845/mcp</span><span class="badge">Remote: https://mcp.figma.com/mcp</span><span class="badge">stdio: figma-developer-mcp</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Validate Your Figma Dev Mode &amp; Developer MCP Config Live (100% Offline in Browser)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('broken')">Load Fault Example</button>
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('fixed')">Load Working Fix</button>
+          <button class="btn btn-sm btn-primary" type="button" onclick="runPageDiagnosis()">Run Diagnosis</button>
+        </div>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Pre-filled fault: Dual-config trap: missing <code>http://</code> scheme on local Figma Desktop <code>&quot;url&quot;: &quot;127.0.0.1:3845/mcp&quot;</code> plus unreplaced <code>&quot;FIGMA_API_KEY&quot;: &quot;YOUR_API_KEY&quot;</code> on stdio fallback. Paste your own config below — tokens never leave your browser.</p>
+
+      <div class="checker-grid" style="margin-bottom:0;">
+        <div>
+          <div class="controls">
+            <select id="client_select" aria-label="MCP Client" onchange="runPageDiagnosis()">
+              <option value="cursor" selected>Cursor (~/.cursor/mcp.json)</option><option value="claude_desktop">Claude Desktop (~/Library/Application Support/Claude/claude_desktop_config.json)</option><option value="claude_code">Claude Code (.mcp.json / ~/.claude.json)</option><option value="vscode">VS Code (.vscode/mcp.json (&quot;servers&quot;))</option><option value="windsurf">Windsurf (~/.codeium/windsurf/mcp_config.json)</option><option value="antigravity">Antigravity (~/.gemini/config/mcp_config.json)</option>
+            </select>
+          </div>
+          <textarea id="config_input" spellcheck="false" aria-label="MCP JSON Config"></textarea>
+          <label class="sub-lbl" for="tools_input">Optional tools/list check (60 / 64 / 128-char limits · server_key: tool1, tool2)</label>
+          <textarea id="tools_input" spellcheck="false"></textarea>
+        </div>
+
+        <div>
+          <div class="kpi-row">
+            <div class="kpi"><div class="n" id="k_pass" style="color:var(--pass);">0</div><div class="t">PASS</div></div>
+            <div class="kpi"><div class="n" id="k_warn" style="color:var(--warn);">0</div><div class="t">WARN</div></div>
+            <div class="kpi"><div class="n" id="k_fail" style="color:var(--fail);">0</div><div class="t">FAIL</div></div>
+            <div class="kpi"><div class="n" id="k_exit">0</div><div class="t">EXIT</div></div>
+          </div>
+          <div class="findings" id="findings_list"></div>
+
+          <div class="tabs">
+            <button class="tab active" id="tab_fix" type="button" onclick="switchTab('fix')">Pro Preview: --fix</button>
+            <button class="tab" id="tab_budget" type="button" onclick="switchTab('budget')">Pro Preview: --budget</button>
+          </div>
+          <div id="pane_fix" class="tab-pane active">
+            <pre class="codebox" id="fix_json" style="max-height:175px;"></pre>
+          </div>
+          <div id="pane_budget" class="tab-pane">
+            <pre class="codebox" id="budget_box"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Broken vs. Production-Safe Figma Dev Mode &amp; Developer MCP JSON</h2>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>✗ Broken Config (Figma Local HTTP &amp; API Key)</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;figma-desktop&quot;: {
+      &quot;url&quot;: &quot;127.0.0.1:3845/mcp&quot;
+    },
+    &quot;figma-stdio&quot;: {
+      &quot;command&quot;: &quot;/opt/homebrew/bin/npx&quot;,
+      &quot;args&quot;: [&quot;-y&quot;, &quot;figma-developer-mcp&quot;, &quot;--stdio&quot;],
+      &quot;env&quot;: {
+        &quot;FIGMA_API_KEY&quot;: &quot;YOUR_API_KEY&quot;
+      }
+    }
+  }
+}</pre>
+        </div>
+        <div class="compare-col good">
+          <h3>✓ Verified Working Config</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;figma-desktop&quot;: {
+      &quot;url&quot;: &quot;http://127.0.0.1:3845/mcp&quot;
+    }
+  }
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>3. Technical Root Cause &amp; Step-by-Step Fix</h2>
+      </div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">If you use Figma Desktop&#x27;s built-in MCP server, you must include the <code>http://</code> scheme (<code>&quot;http://127.0.0.1:3845/mcp&quot;</code>) AND explicitly enable <code>Preferences -&gt; Enable Dev Mode MCP Server</code> inside the running Figma Desktop app — otherwise port <code>3845</code> refuses TCP connections whenever Figma Desktop is closed.</p><p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">If you don&#x27;t have the Figma Desktop app open (or run Linux), use Figma&#x27;s hosted remote endpoint <code>&quot;https://mcp.figma.com/mcp&quot;</code> or the community <code>figma-developer-mcp</code> stdio server with a real <code>figd_...</code> token in <code>FIGMA_API_KEY</code> — never keep both duplicate servers active simultaneously.</p>
+      <ol class="steps-list">
+        <li>Pick ONE Figma transport (local Desktop <code>http://127.0.0.1:3845/mcp</code>, remote <code>https://mcp.figma.com/mcp</code>, or <code>figma-developer-mcp</code> stdio) and remove the duplicate entry to save ~1,700 context tokens.</li><li>Ensure <code>http://</code> is present on <code>127.0.0.1:3845/mcp</code> and keep Figma Desktop open with Dev Mode MCP Server toggled on.</li><li>Run <code>mcp-doctor --config ~/.cursor/mcp.json</code> in terminal to verify <code>http://127.0.0.1:3845/mcp</code> responds instead of throwing <code>ConnectionRefusedError</code>.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>4. Catch Live stdio Crashes &amp; Auto-Fix Across All Your IDEs</h2>
+      </div>
+      <div class="cta-grid">
+        <div class="cta-card">
+          <div>
+            <h3>Step A — Free Active stdio &amp; HTTP Probe (CLI)</h3>
+            <p>Browser sandboxes cannot spawn local child processes to catch stdout JSON-RPC corruption or live TCP/TLS failures. Run the zero-dependency Python CLI:</p>
+            <code class="cmd-pill">git clone https://github.com/liuzhi1108-bot/mcp-doctor.git &amp;&amp; cd mcp-doctor &amp;&amp; pip install -e . &amp;&amp; mcp-doctor --probe</code>
+          </div>
+          <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">GitHub CLI (MIT Free) →</a>
+        </div>
+
+        <div class="cta-card">
+          <div>
+            <h3>Step B — Free MCP Troubleshooting Cheat Sheet ($0)</h3>
+            <p>Grab the 1-page PDF + Markdown quick reference: 8 silent MCP traps, client config file locations, and the 60/64/128-character tool prefix formula.</p>
+          </div>
+          <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_16_figma-mcp&amp;utm_content=funnel_cheatsheet" target="_blank" rel="noopener">Download Free Cheat Sheet ($0) →</a>
+        </div>
+
+        <div class="cta-card pro">
+          <div>
+            <h3>Step C — Automate with mcp-doctor Pro (--probe &amp; --fix)</h3>
+            <p>Browsers cannot probe <code>127.0.0.1:3845</code> due to CORS. Run <code>mcp-doctor</code> CLI locally to live-test whether Figma Desktop&#x27;s port 3845 server is actually listening (<code>ConnectionRefusedError</code> detection).</p>
+            <code class="cmd-pill">mcp-doctor --fix --sync --budget</code>
+          </div>
+          <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_16_figma-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">Compare Free vs Pro →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>5. Frequently Asked Questions (Figma Dev Mode &amp; Developer MCP)</h2>
+      </div>
+      <div class="faq-item"><h3>Why does `http://127.0.0.1:3845/mcp` stop working every morning?</h3><p>Port <code>3845</code> is hosted inside the Figma Desktop Electron process itself. If Figma Desktop was quit overnight, <code>127.0.0.1:3845</code> is closed until you launch Figma Desktop again (or switch to <code>https://mcp.figma.com/mcp</code>).</p></div><div class="faq-item"><h3>Why shouldn&#x27;t I pass `--figma-api-key=figd_...` in CLI `args`?</h3><p>Passing tokens via <code>args</code> exposes your <code>figd_</code> secret in process listings; prefer <code>env.FIGMA_API_KEY</code> when using <code>figma-developer-mcp</code>.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Related MCP Troubleshooting Guides (Pillar: Error -32000 (Pipe Closed))</h2>
+      </div>
+      <div class="link-grid">
+        <a class="guide-link" href="../mcp-error-32000-connection-closed/"><strong>Core Architecture Pillar: Error -32000 (Pipe Closed)</strong><small>Diagnose &amp; Fix &quot;MCP error -32000: Connection closed&quot; on stdio MCP Servers</small></a>
+        <a class="guide-link" href="../github-mcp-server/">GitHub MCP Server — GitHub PAT &amp; -32000 Crash<small>@modelcontextprotocol/server-github</small></a>
+        <a class="guide-link" href="../notion-mcp/">Notion MCP Server — Notion JSON Header &amp; -32000<small>@notionhq/notion-mcp-server</small></a>
+        <a class="guide-link" href="../postgres-mcp/">PostgreSQL MCP Server — Postgres URI &amp; Empty Password<small>@modelcontextprotocol/server-postgres</small></a>
+        <a class="guide-link" href="../linear-mcp/">Linear MCP Server — Linear Remote URL &amp; VS Code Root<small>https://mcp.linear.app/mcp</small></a>
+        <a class="guide-link" href="../slack-mcp/">Slack MCP Server — Slack Bot Token &amp; Empty Team ID<small>@modelcontextprotocol/server-slack</small></a>
+        <a class="guide-link" href="../serena-mcp/">Serena AST MCP — Serena uvx PATH &amp; --project<small>git+https://github.com/oraios/serena</small></a>
+        <a class="guide-link" href="../sentry-mcp/">Sentry MCP Server — Sentry uvx ENOENT &amp; Token<small>mcp-server-sentry</small></a>
+        <a class="guide-link" href="../firecrawl-mcp/">Firecrawl Scraper MCP — Firecrawl Windows &amp; API Key<small>firecrawl-mcp</small></a>
+        <a class="guide-link" href="../cloudflare-mcp/">Cloudflare Workers &amp; Edge MCP — Cloudflare 28-Tool Budget &amp; Prefix<small>@cloudflare/mcp-server-cloudflare</small></a>
+        <a class="guide-link" href="../aws-mcp/">AWS Labs MCP Server — AWS uvx PATH, Profile &amp; 64-Char Drop<small>awslabs.core-mcp-server@latest</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../spawn-npx-enoent/">ENOENT Guide</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../windows-cmd-enoent/">Windows cmd /c</a> · <a href="../token-budget-silent-tool-drop/">Token Budget</a> · <a href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_16_figma-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">mcp-doctor Pro</a></span>
+    </footer>
+  </main>
+
+  <script>window.PAGE_PRESETS = {"broken": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"figma-desktop\": {\n      \"url\": \"127.0.0.1:3845/mcp\"\n    },\n    \"figma-stdio\": {\n      \"command\": \"/opt/homebrew/bin/npx\",\n      \"args\": [\"-y\", \"figma-developer-mcp\", \"--stdio\"],\n      \"env\": {\n        \"FIGMA_API_KEY\": \"YOUR_API_KEY\"\n      }\n    }\n  }\n}", "tools": ""}, "fixed": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"figma-desktop\": {\n      \"url\": \"http://127.0.0.1:3845/mcp\"\n    }\n  }\n}", "tools": "figma-desktop: get_design_context, get_variable_defs, get_screenshot, get_code_connect_map"}};</script>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix Chrome DevTools MCP &quot;spawn npx ENOENT&quot; &amp; Remote Debugging Port Setup</title>
+  <meta name="description" content="Fix Google&#x27;s chrome-devtools-mcp spawn npx ENOENT in Cursor &amp; Claude Code, safely pass --browserUrl=http://127.0.0.1:9222, and audit 18-tool token usage." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/chrome-devtools-mcp/" />
+  <meta property="og:title" content="Fix Chrome DevTools MCP &quot;spawn npx ENOENT&quot; &amp; Remote Debugging Port Setup" />
+  <meta property="og:description" content="Fix Google&#x27;s chrome-devtools-mcp spawn npx ENOENT in Cursor &amp; Claude Code, safely pass --browserUrl=http://127.0.0.1:9222, and audit 18-tool token usage." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/chrome-devtools-mcp/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "ENOENT ($PATH Trap)", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/spawn-npx-enoent/"}, {"@type": "ListItem", "position": 3, "name": "Fix Chrome DevTools MCP \"spawn npx ENOENT\" & `--browserUrl` Connection Errors", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/chrome-devtools-mcp/"}]}, {"@type": "TechArticle", "headline": "Fix Chrome DevTools MCP \"spawn npx ENOENT\" & `--browserUrl` Connection Errors", "description": "Fix Google's chrome-devtools-mcp spawn npx ENOENT in Cursor & Claude Code, safely pass --browserUrl=http://127.0.0.1:9222, and audit 18-tool token usage.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/chrome-devtools-mcp/", "inLanguage": "en"}, {"@type": "SoftwareApplication", "name": "mcp-doctor", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "softwareVersion": "0.4.0", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why does `list_pages` fail even after `chrome-devtools-mcp` starts green?", "acceptedAnswer": {"@type": "Answer", "text": "Starting the MCP server only launches the Node bridge; when `--browserUrl http://127.0.0.1:9222` is configured, Chrome must already be listening on `127.0.0.1:9222` with a non-default `--user-data-dir`."}}, {"@type": "Question", "name": "Can I reduce the number of tools registered by `chrome-devtools-mcp`?", "acceptedAnswer": {"@type": "Answer", "text": "Yes — check if `--slim` mode fits your workflow when you only need basic navigation and console inspection, reducing per-turn schema token consumption."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_09_chrome-devtools-mcp&amp;utm_content=topbar_cheatsheet" target="_blank" rel="noopener">Free Cheat Sheet ($0)</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_09_chrome-devtools-mcp&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <a href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a> / <span>Chrome DevTools MCP</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix Chrome DevTools MCP &quot;spawn npx ENOENT&quot; &amp; `--browserUrl` Connection Errors</h1>
+      <p class="lead">Google&#x27;s official chrome-devtools-mcp gives coding agents live DOM, network waterfall, and performance trace access — provided Cursor can locate your Node binary and connect cleanly to Chrome&#x27;s remote debugging port.</p>
+      <div class="meta-pills"><span class="badge">Package: chrome-devtools-mcp@latest</span><span class="badge">Arg: --browserUrl=http://127.0.0.1:9222</span><span class="badge">Tools: ~18 (~3.8k tokens)</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Validate Your Chrome DevTools MCP Config Live (100% Offline in Browser)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('broken')">Load Fault Example</button>
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('fixed')">Load Working Fix</button>
+          <button class="btn btn-sm btn-primary" type="button" onclick="runPageDiagnosis()">Run Diagnosis</button>
+        </div>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Pre-filled fault: Bare <code>&quot;npx&quot;</code> failing under macOS GUI <code>$PATH</code> while <code>--browserUrl</code> passes <code>http://127.0.0.1:9222</code> (which older linters misflagged as a relative path, cleanly handled in <code>mcp-doctor v0.4.0</code>). Paste your own config below — tokens never leave your browser.</p>
+
+      <div class="checker-grid" style="margin-bottom:0;">
+        <div>
+          <div class="controls">
+            <select id="client_select" aria-label="MCP Client" onchange="runPageDiagnosis()">
+              <option value="cursor" selected>Cursor (~/.cursor/mcp.json)</option><option value="claude_desktop">Claude Desktop (~/Library/Application Support/Claude/claude_desktop_config.json)</option><option value="claude_code">Claude Code (.mcp.json / ~/.claude.json)</option><option value="vscode">VS Code (.vscode/mcp.json (&quot;servers&quot;))</option><option value="windsurf">Windsurf (~/.codeium/windsurf/mcp_config.json)</option><option value="antigravity">Antigravity (~/.gemini/config/mcp_config.json)</option>
+            </select>
+          </div>
+          <textarea id="config_input" spellcheck="false" aria-label="MCP JSON Config"></textarea>
+          <label class="sub-lbl" for="tools_input">Optional tools/list check (60 / 64 / 128-char limits · server_key: tool1, tool2)</label>
+          <textarea id="tools_input" spellcheck="false"></textarea>
+        </div>
+
+        <div>
+          <div class="kpi-row">
+            <div class="kpi"><div class="n" id="k_pass" style="color:var(--pass);">0</div><div class="t">PASS</div></div>
+            <div class="kpi"><div class="n" id="k_warn" style="color:var(--warn);">0</div><div class="t">WARN</div></div>
+            <div class="kpi"><div class="n" id="k_fail" style="color:var(--fail);">0</div><div class="t">FAIL</div></div>
+            <div class="kpi"><div class="n" id="k_exit">0</div><div class="t">EXIT</div></div>
+          </div>
+          <div class="findings" id="findings_list"></div>
+
+          <div class="tabs">
+            <button class="tab active" id="tab_fix" type="button" onclick="switchTab('fix')">Pro Preview: --fix</button>
+            <button class="tab" id="tab_budget" type="button" onclick="switchTab('budget')">Pro Preview: --budget</button>
+          </div>
+          <div id="pane_fix" class="tab-pane active">
+            <pre class="codebox" id="fix_json" style="max-height:175px;"></pre>
+          </div>
+          <div id="pane_budget" class="tab-pane">
+            <pre class="codebox" id="budget_box"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Broken vs. Production-Safe Chrome DevTools MCP JSON</h2>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>✗ Broken Config (Chrome DevTools PATH &amp; URL)</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;chrome-devtools&quot;: {
+      &quot;command&quot;: &quot;npx&quot;,
+      &quot;args&quot;: [
+        &quot;-y&quot;,
+        &quot;chrome-devtools-mcp@latest&quot;,
+        &quot;--browserUrl&quot;,
+        &quot;http://127.0.0.1:9222&quot;
+      ]
+    }
+  }
+}</pre>
+        </div>
+        <div class="compare-col good">
+          <h3>✓ Verified Working Config</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;chrome-devtools&quot;: {
+      &quot;command&quot;: &quot;/opt/homebrew/bin/npx&quot;,
+      &quot;args&quot;: [
+        &quot;-y&quot;,
+        &quot;chrome-devtools-mcp@latest&quot;,
+        &quot;--browserUrl&quot;,
+        &quot;http://127.0.0.1:9222&quot;
+      ]
+    }
+  }
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>3. Technical Root Cause &amp; Step-by-Step Fix</h2>
+      </div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;"><code>chrome-devtools-mcp</code> requires Node.js v20.19+ (or v22+). Developers who have an old system Node <code>/usr/local/bin/node</code> (v16/v18) alongside a modern NVM Node v22 in their terminal often hit puzzling syntax crashes when GUI clients fall back to the outdated system binary instead of NVM&#x27;s binary.</p><p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">If you connect to an already-running Chrome session with <code>--browserUrl http://127.0.0.1:9222</code>, remember that Chrome 136+ blocks <code>--remote-debugging-port=9222</code> on the default user profile directory unless <code>--user-data-dir=/tmp/chrome-mcp-profile</code> is also specified when launching Chrome.</p>
+      <ol class="steps-list">
+        <li>Check <code>which npx</code> and <code>node -v</code> in your terminal to confirm the path points to Node 20.19+ or Node 22+.</li><li>Set <code>&quot;command&quot;</code> to that exact <code>/opt/homebrew/bin/npx</code> (or NVM v22 <code>npx</code>) path in your MCP config.</li><li>When using <code>--browserUrl http://127.0.0.1:9222</code>, start Chrome with <code>--remote-debugging-port=9222 --user-data-dir=&quot;$HOME/.chrome-mcp&quot;</code> so Chrome actually binds port 9222.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>4. Catch Live stdio Crashes &amp; Auto-Fix Across All Your IDEs</h2>
+      </div>
+      <div class="cta-grid">
+        <div class="cta-card">
+          <div>
+            <h3>Step A — Free Active stdio &amp; HTTP Probe (CLI)</h3>
+            <p>Browser sandboxes cannot spawn local child processes to catch stdout JSON-RPC corruption or live TCP/TLS failures. Run the zero-dependency Python CLI:</p>
+            <code class="cmd-pill">git clone https://github.com/liuzhi1108-bot/mcp-doctor.git &amp;&amp; cd mcp-doctor &amp;&amp; pip install -e . &amp;&amp; mcp-doctor --probe</code>
+          </div>
+          <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">GitHub CLI (MIT Free) →</a>
+        </div>
+
+        <div class="cta-card">
+          <div>
+            <h3>Step B — Free MCP Troubleshooting Cheat Sheet ($0)</h3>
+            <p>Grab the 1-page PDF + Markdown quick reference: 8 silent MCP traps, client config file locations, and the 60/64/128-character tool prefix formula.</p>
+          </div>
+          <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_09_chrome-devtools-mcp&amp;utm_content=funnel_cheatsheet" target="_blank" rel="noopener">Download Free Cheat Sheet ($0) →</a>
+        </div>
+
+        <div class="cta-card pro">
+          <div>
+            <h3>Step C — Automate with mcp-doctor Pro (--fix &amp; --budget)</h3>
+            <p>Chrome DevTools MCP exposes ~18 inspection, performance, and memory tools (~3,780 tokens). Use <code>mcp-doctor Pro --fix</code> to pin local Node paths and <code>--budget</code> to audit combined browser tool weight.</p>
+            <code class="cmd-pill">mcp-doctor --fix --sync --budget</code>
+          </div>
+          <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_09_chrome-devtools-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">Compare Free vs Pro →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>5. Frequently Asked Questions (Chrome DevTools MCP)</h2>
+      </div>
+      <div class="faq-item"><h3>Why does `list_pages` fail even after `chrome-devtools-mcp` starts green?</h3><p>Starting the MCP server only launches the Node bridge; when <code>--browserUrl http://127.0.0.1:9222</code> is configured, Chrome must already be listening on <code>127.0.0.1:9222</code> with a non-default <code>--user-data-dir</code>.</p></div><div class="faq-item"><h3>Can I reduce the number of tools registered by `chrome-devtools-mcp`?</h3><p>Yes — check if <code>--slim</code> mode fits your workflow when you only need basic navigation and console inspection, reducing per-turn schema token consumption.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Related MCP Troubleshooting Guides (Pillar: ENOENT ($PATH Trap))</h2>
+      </div>
+      <div class="link-grid">
+        <a class="guide-link" href="../spawn-npx-enoent/"><strong>Core Architecture Pillar: ENOENT ($PATH Trap)</strong><small>Fix &quot;spawn npx ENOENT&quot; &amp; &quot;spawn uvx ENOENT&quot; Across Cursor and Claude Desktop</small></a>
+        <a class="guide-link" href="../context7-mcp/">Context7 MCP — Context7 NVM/Volta ENOENT<small>@upstash/context7-mcp@latest</small></a>
+        <a class="guide-link" href="../filesystem-mcp/">Filesystem MCP — Filesystem Relative Path Trap<small>@modelcontextprotocol/server-filesystem</small></a>
+        <a class="guide-link" href="../serena-mcp/">Serena AST MCP — Serena uvx PATH &amp; --project<small>git+https://github.com/oraios/serena</small></a>
+        <a class="guide-link" href="../sentry-mcp/">Sentry MCP Server — Sentry uvx ENOENT &amp; Token<small>mcp-server-sentry</small></a>
+        <a class="guide-link" href="../cloudflare-mcp/">Cloudflare Workers &amp; Edge MCP — Cloudflare 28-Tool Budget &amp; Prefix<small>@cloudflare/mcp-server-cloudflare</small></a>
+        <a class="guide-link" href="../slack-mcp/">Slack MCP Server — Slack Bot Token &amp; Empty Team ID<small>@modelcontextprotocol/server-slack</small></a>
+        <a class="guide-link" href="../aws-mcp/">AWS Labs MCP Server — AWS uvx PATH, Profile &amp; 64-Char Drop<small>awslabs.core-mcp-server@latest</small></a>
+        <a class="guide-link" href="../github-mcp-server/">GitHub MCP Server — GitHub PAT &amp; -32000 Crash<small>@modelcontextprotocol/server-github</small></a>
+        <a class="guide-link" href="../playwright-mcp/">Playwright MCP — Playwright Windows cmd /c<small>@playwright/mcp@latest</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../spawn-npx-enoent/">ENOENT Guide</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../windows-cmd-enoent/">Windows cmd /c</a> · <a href="../token-budget-silent-tool-drop/">Token Budget</a> · <a href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_09_chrome-devtools-mcp&amp;utm_content=funnel_pro" target="_blank" rel="noopener">mcp-doctor Pro</a></span>
+    </footer>
+  </main>
+
+  <script>window.PAGE_PRESETS = {"broken": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"chrome-devtools\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"chrome-devtools-mcp@latest\",\n        \"--browserUrl\",\n        \"http://127.0.0.1:9222\"\n      ]\n    }\n  }\n}", "tools": ""}, "fixed": {"client": "cursor", "config": "{\n  \"mcpServers\": {\n    \"chrome-devtools\": {\n      \"command\": \"/opt/homebrew/bin/npx\",\n      \"args\": [\n        \"-y\",\n        \"chrome-devtools-mcp@latest\",\n        \"--browserUrl\",\n        \"http://127.0.0.1:9222\"\n      ]\n    }\n  }\n}", "tools": "chrome-devtools: list_pages, navigate_page, take_snapshot, evaluate_script, list_network_requests, get_console_messages"}};</script>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>

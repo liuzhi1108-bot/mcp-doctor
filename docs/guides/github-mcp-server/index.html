@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix GitHub MCP Server &quot;Error -32000: Connection closed&quot; &amp; PAT Config</title>
+  <meta name="description" content="Fix @modelcontextprotocol/server-github MCP error -32000 Connection closed, GITHUB_PERSONAL_ACCESS_TOKEN placeholder traps, and 26-tool schema overhead." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/github-mcp-server/" />
+  <meta property="og:title" content="Fix GitHub MCP Server &quot;Error -32000: Connection closed&quot; &amp; PAT Config" />
+  <meta property="og:description" content="Fix @modelcontextprotocol/server-github MCP error -32000 Connection closed, GITHUB_PERSONAL_ACCESS_TOKEN placeholder traps, and 26-tool schema overhead." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/github-mcp-server/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "Error -32000 (Pipe Closed)", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/mcp-error-32000-connection-closed/"}, {"@type": "ListItem", "position": 3, "name": "Fix GitHub MCP Server \"MCP error -32000: Connection closed\" & PAT Setup", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/github-mcp-server/"}]}, {"@type": "TechArticle", "headline": "Fix GitHub MCP Server \"MCP error -32000: Connection closed\" & PAT Setup", "description": "Fix @modelcontextprotocol/server-github MCP error -32000 Connection closed, GITHUB_PERSONAL_ACCESS_TOKEN placeholder traps, and 26-tool schema overhead.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/github-mcp-server/", "inLanguage": "en"}, {"@type": "SoftwareApplication", "name": "mcp-doctor", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "softwareVersion": "0.4.0", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I verify my GitHub PAT isn't leaked when pasting diagnostic output into an issue?", "acceptedAnswer": {"@type": "Answer", "text": "Both this browser validator and `mcp-doctor` CLI strictly mask `env` and `Authorization` header values as `***` in text and `--json` output."}}, {"@type": "Question", "name": "Why does GitHub MCP consume so much context window?", "acceptedAnswer": {"@type": "Answer", "text": "Full read/write GitHub MCP exposes ~26 tools covering repos, issues, PRs, branches, commits, and search (~5,400+ tokens). Disable it in workspaces that don't need GitHub automation."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_06_github-mcp-server&amp;utm_content=topbar_cheatsheet" target="_blank" rel="noopener">Free Cheat Sheet ($0)</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_06_github-mcp-server&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <a href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a> / <span>GitHub MCP Server</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix GitHub MCP Server &quot;MCP error -32000: Connection closed&quot; &amp; PAT Setup</h1>
+      <p class="lead">GitHub&#x27;s stdio MCP server exits immediately on startup if GITHUB_PERSONAL_ACCESS_TOKEN is left as a template placeholder (&lt;YOUR_TOKEN&gt;) or lacks repository permissions, surfacing in Claude Desktop and Cursor as Error -32000.</p>
+      <div class="meta-pills"><span class="badge">Package: @modelcontextprotocol/server-github</span><span class="badge">Env: GITHUB_PERSONAL_ACCESS_TOKEN</span><span class="badge">Tools: ~26 (~5.5k tokens)</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Validate Your GitHub MCP Server Config Live (100% Offline in Browser)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('broken')">Load Fault Example</button>
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('fixed')">Load Working Fix</button>
+          <button class="btn btn-sm btn-primary" type="button" onclick="runPageDiagnosis()">Run Diagnosis</button>
+        </div>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Pre-filled fault: Unreplaced <code>&quot;&lt;YOUR_TOKEN&gt;&quot;</code> placeholder in <code>GITHUB_PERSONAL_ACCESS_TOKEN</code> combined with bare <code>&quot;npx&quot;</code>, causing immediate child process failure (<code>-32000</code>) and secret-leak risk if shared unredacted. Paste your own config below — tokens never leave your browser.</p>
+
+      <div class="checker-grid" style="margin-bottom:0;">
+        <div>
+          <div class="controls">
+            <select id="client_select" aria-label="MCP Client" onchange="runPageDiagnosis()">
+              <option value="cursor">Cursor (~/.cursor/mcp.json)</option><option value="claude_desktop" selected>Claude Desktop (~/Library/Application Support/Claude/claude_desktop_config.json)</option><option value="claude_code">Claude Code (.mcp.json / ~/.claude.json)</option><option value="vscode">VS Code (.vscode/mcp.json (&quot;servers&quot;))</option><option value="windsurf">Windsurf (~/.codeium/windsurf/mcp_config.json)</option><option value="antigravity">Antigravity (~/.gemini/config/mcp_config.json)</option>
+            </select>
+          </div>
+          <textarea id="config_input" spellcheck="false" aria-label="MCP JSON Config"></textarea>
+          <label class="sub-lbl" for="tools_input">Optional tools/list check (60 / 64 / 128-char limits · server_key: tool1, tool2)</label>
+          <textarea id="tools_input" spellcheck="false"></textarea>
+        </div>
+
+        <div>
+          <div class="kpi-row">
+            <div class="kpi"><div class="n" id="k_pass" style="color:var(--pass);">0</div><div class="t">PASS</div></div>
+            <div class="kpi"><div class="n" id="k_warn" style="color:var(--warn);">0</div><div class="t">WARN</div></div>
+            <div class="kpi"><div class="n" id="k_fail" style="color:var(--fail);">0</div><div class="t">FAIL</div></div>
+            <div class="kpi"><div class="n" id="k_exit">0</div><div class="t">EXIT</div></div>
+          </div>
+          <div class="findings" id="findings_list"></div>
+
+          <div class="tabs">
+            <button class="tab active" id="tab_fix" type="button" onclick="switchTab('fix')">Pro Preview: --fix</button>
+            <button class="tab" id="tab_budget" type="button" onclick="switchTab('budget')">Pro Preview: --budget</button>
+          </div>
+          <div id="pane_fix" class="tab-pane active">
+            <pre class="codebox" id="fix_json" style="max-height:175px;"></pre>
+          </div>
+          <div id="pane_budget" class="tab-pane">
+            <pre class="codebox" id="budget_box"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Broken vs. Production-Safe GitHub MCP Server JSON</h2>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>✗ Broken Config (GitHub PAT &amp; -32000 Crash)</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;github&quot;: {
+      &quot;command&quot;: &quot;npx&quot;,
+      &quot;args&quot;: [&quot;-y&quot;, &quot;@modelcontextprotocol/server-github&quot;],
+      &quot;env&quot;: {
+        &quot;GITHUB_PERSONAL_ACCESS_TOKEN&quot;: &quot;&lt;token&gt;&quot;
+      }
+    }
+  }
+}</pre>
+        </div>
+        <div class="compare-col good">
+          <h3>✓ Verified Working Config</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;github&quot;: {
+      &quot;command&quot;: &quot;/opt/homebrew/bin/npx&quot;,
+      &quot;args&quot;: [&quot;-y&quot;, &quot;@modelcontextprotocol/server-github&quot;],
+      &quot;env&quot;: {
+        &quot;GITHUB_PERSONAL_ACCESS_TOKEN&quot;: &quot;ghp_real_fine_grained_pat_here&quot;
+      }
+    }
+  }
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>3. Technical Root Cause &amp; Step-by-Step Fix</h2>
+      </div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">Tutorial snippets almost always ship with <code>&quot;GITHUB_PERSONAL_ACCESS_TOKEN&quot;: &quot;&lt;YOUR_TOKEN&gt;&quot;</code> or <code>&quot;YOUR_API_KEY&quot;</code>. Developers frequently edit the global <code>~/.cursor/mcp.json</code> while a project-level <code>.cursor/mcp.json</code> still holds the placeholder token — causing the project-scoped server to crash with <code>-32000</code>.</p><p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">Note for VS Code Copilot users: if you switch to GitHub&#x27;s hosted remote endpoint (<code>https://api.githubcopilot.com/mcp/</code>) inside <code>.vscode/mcp.json</code>, VS Code expects the top-level root key <code>&quot;servers&quot;</code> rather than <code>&quot;mcpServers&quot;</code> and an <code>Authorization: Bearer ...</code> header.</p>
+      <ol class="steps-list">
+        <li>Generate a Fine-Grained Personal Access Token on GitHub scoped strictly to the repositories you need (Contents, Issues, and Pull Requests read/write).</li><li>Verify *which* config file your IDE is actually reading (<code>mcp-doctor --verbose</code> prints the exact file path, mtime, and sha256) and replace any <code>&lt;token&gt;</code> placeholder.</li><li>Pin <code>/opt/homebrew/bin/npx</code> (or <code>C:\\Windows\\System32\\cmd.exe</code> <code>/c npx</code> on Windows) so GUI launches never miss Node.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>4. Catch Live stdio Crashes &amp; Auto-Fix Across All Your IDEs</h2>
+      </div>
+      <div class="cta-grid">
+        <div class="cta-card">
+          <div>
+            <h3>Step A — Free Active stdio &amp; HTTP Probe (CLI)</h3>
+            <p>Browser sandboxes cannot spawn local child processes to catch stdout JSON-RPC corruption or live TCP/TLS failures. Run the zero-dependency Python CLI:</p>
+            <code class="cmd-pill">git clone https://github.com/liuzhi1108-bot/mcp-doctor.git &amp;&amp; cd mcp-doctor &amp;&amp; pip install -e . &amp;&amp; mcp-doctor --probe</code>
+          </div>
+          <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">GitHub CLI (MIT Free) →</a>
+        </div>
+
+        <div class="cta-card">
+          <div>
+            <h3>Step B — Free MCP Troubleshooting Cheat Sheet ($0)</h3>
+            <p>Grab the 1-page PDF + Markdown quick reference: 8 silent MCP traps, client config file locations, and the 60/64/128-character tool prefix formula.</p>
+          </div>
+          <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_06_github-mcp-server&amp;utm_content=funnel_cheatsheet" target="_blank" rel="noopener">Download Free Cheat Sheet ($0) →</a>
+        </div>
+
+        <div class="cta-card pro">
+          <div>
+            <h3>Step C — Automate with mcp-doctor Pro (--probe, --budget &amp; --bundle)</h3>
+            <p>GitHub MCP registers ~26 tools (~5,460 tokens/turn). Use <code>mcp-doctor Pro --budget</code> to measure its exact prompt cost alongside your other servers, and <code>--bundle</code> to share masked diagnostics safely.</p>
+            <code class="cmd-pill">mcp-doctor --fix --sync --budget</code>
+          </div>
+          <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_06_github-mcp-server&amp;utm_content=funnel_pro" target="_blank" rel="noopener">Compare Free vs Pro →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>5. Frequently Asked Questions (GitHub MCP Server)</h2>
+      </div>
+      <div class="faq-item"><h3>How do I verify my GitHub PAT isn&#x27;t leaked when pasting diagnostic output into an issue?</h3><p>Both this browser validator and <code>mcp-doctor</code> CLI strictly mask <code>env</code> and <code>Authorization</code> header values as <code>***</code> in text and <code>--json</code> output.</p></div><div class="faq-item"><h3>Why does GitHub MCP consume so much context window?</h3><p>Full read/write GitHub MCP exposes ~26 tools covering repos, issues, PRs, branches, commits, and search (~5,400+ tokens). Disable it in workspaces that don&#x27;t need GitHub automation.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Related MCP Troubleshooting Guides (Pillar: Error -32000 (Pipe Closed))</h2>
+      </div>
+      <div class="link-grid">
+        <a class="guide-link" href="../mcp-error-32000-connection-closed/"><strong>Core Architecture Pillar: Error -32000 (Pipe Closed)</strong><small>Diagnose &amp; Fix &quot;MCP error -32000: Connection closed&quot; on stdio MCP Servers</small></a>
+        <a class="guide-link" href="../notion-mcp/">Notion MCP Server — Notion JSON Header &amp; -32000<small>@notionhq/notion-mcp-server</small></a>
+        <a class="guide-link" href="../postgres-mcp/">PostgreSQL MCP Server — Postgres URI &amp; Empty Password<small>@modelcontextprotocol/server-postgres</small></a>
+        <a class="guide-link" href="../linear-mcp/">Linear MCP Server — Linear Remote URL &amp; VS Code Root<small>https://mcp.linear.app/mcp</small></a>
+        <a class="guide-link" href="../figma-mcp/">Figma Dev Mode &amp; Developer MCP — Figma Local HTTP &amp; API Key<small>http://127.0.0.1:3845/mcp / figma-developer-mcp</small></a>
+        <a class="guide-link" href="../slack-mcp/">Slack MCP Server — Slack Bot Token &amp; Empty Team ID<small>@modelcontextprotocol/server-slack</small></a>
+        <a class="guide-link" href="../serena-mcp/">Serena AST MCP — Serena uvx PATH &amp; --project<small>git+https://github.com/oraios/serena</small></a>
+        <a class="guide-link" href="../sentry-mcp/">Sentry MCP Server — Sentry uvx ENOENT &amp; Token<small>mcp-server-sentry</small></a>
+        <a class="guide-link" href="../firecrawl-mcp/">Firecrawl Scraper MCP — Firecrawl Windows &amp; API Key<small>firecrawl-mcp</small></a>
+        <a class="guide-link" href="../cloudflare-mcp/">Cloudflare Workers &amp; Edge MCP — Cloudflare 28-Tool Budget &amp; Prefix<small>@cloudflare/mcp-server-cloudflare</small></a>
+        <a class="guide-link" href="../aws-mcp/">AWS Labs MCP Server — AWS uvx PATH, Profile &amp; 64-Char Drop<small>awslabs.core-mcp-server@latest</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../spawn-npx-enoent/">ENOENT Guide</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../windows-cmd-enoent/">Windows cmd /c</a> · <a href="../token-budget-silent-tool-drop/">Token Budget</a> · <a href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_06_github-mcp-server&amp;utm_content=funnel_pro" target="_blank" rel="noopener">mcp-doctor Pro</a></span>
+    </footer>
+  </main>
+
+  <script>window.PAGE_PRESETS = {"broken": {"client": "claude_desktop", "config": "{\n  \"mcpServers\": {\n    \"github\": {\n      \"command\": \"npx\",\n      \"args\": [\"-y\", \"@modelcontextprotocol/server-github\"],\n      \"env\": {\n        \"GITHUB_PERSONAL_ACCESS_TOKEN\": \"<token>\"\n      }\n    }\n  }\n}", "tools": ""}, "fixed": {"client": "claude_desktop", "config": "{\n  \"mcpServers\": {\n    \"github\": {\n      \"command\": \"/opt/homebrew/bin/npx\",\n      \"args\": [\"-y\", \"@modelcontextprotocol/server-github\"],\n      \"env\": {\n        \"GITHUB_PERSONAL_ACCESS_TOKEN\": \"ghp_real_fine_grained_pat_here\"\n      }\n    }\n  }\n}", "tools": "github: search_repositories, get_file_contents, create_or_update_file, create_pull_request, list_issues, create_issue"}};</script>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>

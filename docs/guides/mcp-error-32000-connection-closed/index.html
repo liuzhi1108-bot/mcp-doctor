@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix &quot;MCP error -32000: Connection closed&quot; in Claude &amp; Cursor (Root Causes)</title>
+  <meta name="description" content="Complete diagnostic breakdown for MCP error -32000: Connection closed. Catch stdout JSON-RPC corruption, trailing commas, UTF-8 BOMs, and missing API keys." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/mcp-error-32000-connection-closed/" />
+  <meta property="og:title" content="Fix &quot;MCP error -32000: Connection closed&quot; in Claude &amp; Cursor (Root Causes)" />
+  <meta property="og:description" content="Complete diagnostic breakdown for MCP error -32000: Connection closed. Catch stdout JSON-RPC corruption, trailing commas, UTF-8 BOMs, and missing API keys." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/mcp-error-32000-connection-closed/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "Diagnose & Fix \"MCP error -32000: Connection closed\" on stdio MCP Servers", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/mcp-error-32000-connection-closed/"}]}, {"@type": "TechArticle", "headline": "Diagnose & Fix \"MCP error -32000: Connection closed\" on stdio MCP Servers", "description": "Complete diagnostic breakdown for MCP error -32000: Connection closed. Catch stdout JSON-RPC corruption, trailing commas, UTF-8 BOMs, and missing API keys.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/mcp-error-32000-connection-closed/", "inLanguage": "en"}, {"@type": "SoftwareApplication", "name": "mcp-doctor", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "softwareVersion": "0.4.0", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why did dotenv or console.log suddenly break my custom MCP server with -32000?", "acceptedAnswer": {"@type": "Answer", "text": "Libraries that log startup banners to `stdout` corrupt the JSON-RPC byte stream. Route all operational logging to `stderr` (`console.error` in Node.js, `sys.stderr` in Python) and pass `--silent` or `quiet: true` to third-party loaders."}}, {"@type": "Question", "name": "Can a trailing comma in claude_desktop_config.json trigger silent startup failure?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Standard `JSON.parse` rejects trailing commas after the last property or server block, preventing the entire configuration file from loading."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_02_mcp-error-32000-connection-closed&amp;utm_content=topbar_cheatsheet" target="_blank" rel="noopener">Free Cheat Sheet ($0)</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_02_mcp-error-32000-connection-closed&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <span>Core Pillar: Error -32000 (Pipe Closed)</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill active" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Diagnose &amp; Fix &quot;MCP error -32000: Connection closed&quot; on stdio MCP Servers</h1>
+      <p class="lead">Error code -32000 is the MCP TypeScript SDK&#x27;s catch-all transport exception thrown whenever a child stdio process closes its pipe or emits invalid bytes before completing the JSON-RPC 2.0 initialize handshake.</p>
+      <div class="meta-pills"><span class="badge">Protocol: JSON-RPC 2.0 stdio</span><span class="badge">Code: -32000 Transport Closed</span><span class="badge">Layer: Handshake &amp; Env</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Validate Your MCP Config Live (100% Offline in Browser)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('broken')">Load Fault Example</button>
+          <button class="btn btn-sm" type="button" onclick="loadPagePreset('fixed')">Load Working Fix</button>
+          <button class="btn btn-sm btn-primary" type="button" onclick="runPageDiagnosis()">Run Diagnosis</button>
+        </div>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Pre-filled fault: Combined JSON trailing comma + leftover <code>&quot;YOUR_API_KEY&quot;</code> placeholder token causing immediate child process exit / JSON-RPC pipe teardown (<code>-32000</code>). Paste your own config below — tokens never leave your browser.</p>
+
+      <div class="checker-grid" style="margin-bottom:0;">
+        <div>
+          <div class="controls">
+            <select id="client_select" aria-label="MCP Client" onchange="runPageDiagnosis()">
+              <option value="cursor">Cursor (~/.cursor/mcp.json)</option><option value="claude_desktop" selected>Claude Desktop (~/Library/Application Support/Claude/claude_desktop_config.json)</option><option value="claude_code">Claude Code (.mcp.json / ~/.claude.json)</option><option value="vscode">VS Code (.vscode/mcp.json (&quot;servers&quot;))</option><option value="windsurf">Windsurf (~/.codeium/windsurf/mcp_config.json)</option><option value="antigravity">Antigravity (~/.gemini/config/mcp_config.json)</option>
+            </select>
+          </div>
+          <textarea id="config_input" spellcheck="false" aria-label="MCP JSON Config"></textarea>
+          <label class="sub-lbl" for="tools_input">Optional tools/list check (60 / 64 / 128-char limits · server_key: tool1, tool2)</label>
+          <textarea id="tools_input" spellcheck="false"></textarea>
+        </div>
+
+        <div>
+          <div class="kpi-row">
+            <div class="kpi"><div class="n" id="k_pass" style="color:var(--pass);">0</div><div class="t">PASS</div></div>
+            <div class="kpi"><div class="n" id="k_warn" style="color:var(--warn);">0</div><div class="t">WARN</div></div>
+            <div class="kpi"><div class="n" id="k_fail" style="color:var(--fail);">0</div><div class="t">FAIL</div></div>
+            <div class="kpi"><div class="n" id="k_exit">0</div><div class="t">EXIT</div></div>
+          </div>
+          <div class="findings" id="findings_list"></div>
+
+          <div class="tabs">
+            <button class="tab active" id="tab_fix" type="button" onclick="switchTab('fix')">Pro Preview: --fix</button>
+            <button class="tab" id="tab_budget" type="button" onclick="switchTab('budget')">Pro Preview: --budget</button>
+          </div>
+          <div id="pane_fix" class="tab-pane active">
+            <pre class="codebox" id="fix_json" style="max-height:175px;"></pre>
+          </div>
+          <div id="pane_budget" class="tab-pane">
+            <pre class="codebox" id="budget_box"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Broken vs. Production-Safe MCP JSON</h2>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>✗ Broken Config (Error -32000 (Pipe Closed))</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;api-worker&quot;: {
+      &quot;command&quot;: &quot;/opt/homebrew/bin/npx&quot;,
+      &quot;args&quot;: [&quot;-y&quot;, &quot;@modelcontextprotocol/server-github&quot;],
+      &quot;env&quot;: {
+        &quot;GITHUB_PERSONAL_ACCESS_TOKEN&quot;: &quot;YOUR_API_KEY&quot;
+      },
+    }
+  }
+}</pre>
+        </div>
+        <div class="compare-col good">
+          <h3>✓ Verified Working Config</h3>
+          <pre class="codebox">{
+  &quot;mcpServers&quot;: {
+    &quot;api-worker&quot;: {
+      &quot;command&quot;: &quot;/opt/homebrew/bin/npx&quot;,
+      &quot;args&quot;: [&quot;-y&quot;, &quot;@modelcontextprotocol/server-github&quot;],
+      &quot;env&quot;: {
+        &quot;GITHUB_PERSONAL_ACCESS_TOKEN&quot;: &quot;ghp_live_pat_stored_locally&quot;
+      }
+    }
+  }
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>3. Technical Root Cause &amp; Step-by-Step Fix</h2>
+      </div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">Over <code>stdio</code> transport, <code>stdout</code> is reserved exclusively for newline-delimited JSON-RPC messages. If a startup script, <code>dotenv</code> v17+ banner, <code>npm</code> update notice, or accidental <code>console.log()</code> prints plain text to <code>stdout</code>, the client parser aborts immediately and surfaces <code>MCP error -32000: Connection closed</code>.</p><p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">The second major trigger is an immediate non-zero exit (<code>exit(1)</code>): the server binary starts, validates its required environment credentials (such as <code>GITHUB_PERSONAL_ACCESS_TOKEN</code> or <code>FIRECRAWL_API_KEY</code>), sees an empty string or <code>YOUR_API_KEY</code> placeholder, and terminates before reading stdin.</p>
+      <ol class="steps-list">
+        <li>Paste your configuration into the offline validator above to catch trailing commas, UTF-8 BOM headers, and unreplaced placeholder secrets (<code>YOUR_API_KEY</code>, <code>xxx</code>, <code>&lt;token&gt;</code>).</li><li>Execute the exact command and arguments manually in a terminal while redirecting stdin (<code>echo &#x27;{}&#x27; | npx -y &lt;package&gt;</code>) to inspect <code>stderr</code> crash traces and confirm zero non-JSON lines appear on <code>stdout</code>.</li><li>Run <code>mcp-doctor --config &lt;path&gt; --probe</code> locally to perform an automated 5-second <code>initialize</code> + <code>tools/list</code> handshake check.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>4. Catch Live stdio Crashes &amp; Auto-Fix Across All Your IDEs</h2>
+      </div>
+      <div class="cta-grid">
+        <div class="cta-card">
+          <div>
+            <h3>Step A — Free Active stdio &amp; HTTP Probe (CLI)</h3>
+            <p>Browser sandboxes cannot spawn local child processes to catch stdout JSON-RPC corruption or live TCP/TLS failures. Run the zero-dependency Python CLI:</p>
+            <code class="cmd-pill">git clone https://github.com/liuzhi1108-bot/mcp-doctor.git &amp;&amp; cd mcp-doctor &amp;&amp; pip install -e . &amp;&amp; mcp-doctor --probe</code>
+          </div>
+          <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">GitHub CLI (MIT Free) →</a>
+        </div>
+
+        <div class="cta-card">
+          <div>
+            <h3>Step B — Free MCP Troubleshooting Cheat Sheet ($0)</h3>
+            <p>Grab the 1-page PDF + Markdown quick reference: 8 silent MCP traps, client config file locations, and the 60/64/128-character tool prefix formula.</p>
+          </div>
+          <a class="btn btn-sm" href="https://dagenuity.gumroad.com/l/rzjkeu?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_02_mcp-error-32000-connection-closed&amp;utm_content=funnel_cheatsheet" target="_blank" rel="noopener">Download Free Cheat Sheet ($0) →</a>
+        </div>
+
+        <div class="cta-card pro">
+          <div>
+            <h3>Step C — Automate with mcp-doctor Pro (--probe, --fix &amp; --bundle)</h3>
+            <p>Run <code>mcp-doctor --probe</code> (Free CLI) to send a live JSON-RPC <code>initialize</code> frame and catch rogue <code>stdout</code> banners, then use <code>mcp-doctor Pro --bundle</code> to export a fully redacted diagnostic archive without exposing API tokens.</p>
+            <code class="cmd-pill">mcp-doctor --fix --sync --budget</code>
+          </div>
+          <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_02_mcp-error-32000-connection-closed&amp;utm_content=funnel_pro" target="_blank" rel="noopener">Compare Free vs Pro →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>5. Frequently Asked Questions (MCP)</h2>
+      </div>
+      <div class="faq-item"><h3>Why did dotenv or console.log suddenly break my custom MCP server with -32000?</h3><p>Libraries that log startup banners to <code>stdout</code> corrupt the JSON-RPC byte stream. Route all operational logging to <code>stderr</code> (<code>console.error</code> in Node.js, <code>sys.stderr</code> in Python) and pass <code>--silent</code> or <code>quiet: true</code> to third-party loaders.</p></div><div class="faq-item"><h3>Can a trailing comma in claude_desktop_config.json trigger silent startup failure?</h3><p>Yes. Standard <code>JSON.parse</code> rejects trailing commas after the last property or server block, preventing the entire configuration file from loading.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Server-Specific Deep Dives &amp; Companion Error Pillars</h2>
+      </div>
+      <div class="link-grid">
+        <a class="guide-link" href="../github-mcp-server/"><strong>GitHub MCP Server</strong> — GitHub PAT &amp; -32000 Crash<small>@modelcontextprotocol/server-github</small></a>
+        <a class="guide-link" href="../notion-mcp/"><strong>Notion MCP Server</strong> — Notion JSON Header &amp; -32000<small>@notionhq/notion-mcp-server</small></a>
+        <a class="guide-link" href="../postgres-mcp/"><strong>PostgreSQL MCP Server</strong> — Postgres URI &amp; Empty Password<small>@modelcontextprotocol/server-postgres</small></a>
+        <a class="guide-link" href="../linear-mcp/"><strong>Linear MCP Server</strong> — Linear Remote URL &amp; VS Code Root<small>https://mcp.linear.app/mcp</small></a>
+        <a class="guide-link" href="../figma-mcp/"><strong>Figma Dev Mode &amp; Developer MCP</strong> — Figma Local HTTP &amp; API Key<small>http://127.0.0.1:3845/mcp / figma-developer-mcp</small></a>
+        <a class="guide-link" href="../slack-mcp/"><strong>Slack MCP Server</strong> — Slack Bot Token &amp; Empty Team ID<small>@modelcontextprotocol/server-slack</small></a>
+        <a class="guide-link" href="../context7-mcp/">Context7 MCP: Context7 NVM/Volta ENOENT<small>@upstash/context7-mcp@latest</small></a>
+        <a class="guide-link" href="../playwright-mcp/">Playwright MCP: Playwright Windows cmd /c<small>@playwright/mcp@latest</small></a>
+        <a class="guide-link" href="../supabase-mcp/">Supabase MCP: Supabase 60-Char Drop &amp; PAT<small>@supabase/mcp-server-supabase@latest</small></a>
+        <a class="guide-link" href="../chrome-devtools-mcp/">Chrome DevTools MCP: Chrome DevTools PATH &amp; URL<small>chrome-devtools-mcp@latest</small></a>
+        <a class="guide-link" href="../filesystem-mcp/">Filesystem MCP: Filesystem Relative Path Trap<small>@modelcontextprotocol/server-filesystem</small></a>
+        <a class="guide-link" href="../serena-mcp/">Serena AST MCP: Serena uvx PATH &amp; --project<small>git+https://github.com/oraios/serena</small></a>
+        <a class="guide-link" href="../sentry-mcp/">Sentry MCP Server: Sentry uvx ENOENT &amp; Token<small>mcp-server-sentry</small></a>
+        <a class="guide-link" href="../firecrawl-mcp/">Firecrawl Scraper MCP: Firecrawl Windows &amp; API Key<small>firecrawl-mcp</small></a>
+        <a class="guide-link" href="../cloudflare-mcp/">Cloudflare Workers &amp; Edge MCP: Cloudflare 28-Tool Budget &amp; Prefix<small>@cloudflare/mcp-server-cloudflare</small></a>
+        <a class="guide-link" href="../aws-mcp/">AWS Labs MCP Server: AWS uvx PATH, Profile &amp; 64-Char Drop<small>awslabs.core-mcp-server@latest</small></a>
+        <a class="guide-link" href="../spawn-npx-enoent/">Core Pillar: Fix &quot;spawn npx ENOENT&quot; &amp; &quot;spawn uvx ENOENT&quot; Across Cursor and Claude Desktop<small>ENOENT ($PATH Trap)</small></a>
+        <a class="guide-link" href="../windows-cmd-enoent/">Core Pillar: Fix Windows 11/10 MCP Startup Failures: npx.cmd Wrappers, uvx.exe &amp; Backslash Escaping<small>Windows cmd /c &amp; Paths</small></a>
+        <a class="guide-link" href="../token-budget-silent-tool-drop/">Core Pillar: Why MCP Tools Silently Disappear (60 / 64 / 128-Char Limits) &amp; How to Cut Schema Token Bloat<small>60/64/128 Limit &amp; Tokens</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../spawn-npx-enoent/">ENOENT Guide</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../windows-cmd-enoent/">Windows cmd /c</a> · <a href="../token-budget-silent-tool-drop/">Token Budget</a> · <a href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=pilot_02_mcp-error-32000-connection-closed&amp;utm_content=funnel_pro" target="_blank" rel="noopener">mcp-doctor Pro</a></span>
+    </footer>
+  </main>
+
+  <script>window.PAGE_PRESETS = {"broken": {"client": "claude_desktop", "config": "{\n  \"mcpServers\": {\n    \"api-worker\": {\n      \"command\": \"/opt/homebrew/bin/npx\",\n      \"args\": [\"-y\", \"@modelcontextprotocol/server-github\"],\n      \"env\": {\n        \"GITHUB_PERSONAL_ACCESS_TOKEN\": \"YOUR_API_KEY\"\n      },\n    }\n  }\n}", "tools": ""}, "fixed": {"client": "claude_desktop", "config": "{\n  \"mcpServers\": {\n    \"api-worker\": {\n      \"command\": \"/opt/homebrew/bin/npx\",\n      \"args\": [\"-y\", \"@modelcontextprotocol/server-github\"],\n      \"env\": {\n        \"GITHUB_PERSONAL_ACCESS_TOKEN\": \"ghp_live_pat_stored_locally\"\n      }\n    }\n  }\n}", "tools": ""}};</script>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>
