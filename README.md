@@ -5,39 +5,11 @@ A zero-dependency Python CLI that diagnoses broken [Model Context Protocol (MCP)
 
 ![mcp-doctor demo](assets/demo.gif)
 
-> Need auto-fix, multi-IDE sync and token budget audits? mcp-doctor Pro adds `--fix`, `--sync`, `--bundle` and `--budget` on top of everything here.
-> See the [Pro listing](https://dagenuity.gumroad.com/l/jpmdx) for the Free vs Pro comparison.
->
-> **Try in your browser (zero install, 100% offline):** open [`docs/index.html`](docs/index.html) locally or publish `/docs` on GitHub Pages (`https://liuzhi1108-bot.github.io/mcp-doctor/`).
-
-## What's New in v0.4.0
-
-- **Zero false positives on npm scoped packages & URLs** — `npx -y @modelcontextprotocol/server-filesystem`, `uvx owner/repo`, CLI flags, and `https://...` args are no longer falsely flagged as relative script paths.
-- **Real GUI `$PATH` trap detection (macOS / Linux)** — when a bare command (`npx`, `uvx`, `node`, etc.) resolves to a user-shell-only path (NVM, Homebrew, `~/.local/bin`, pyenv, volta, conda), `mcp-doctor` now warns and prints the exact absolute path to paste into `"command"`.
-- **Cross-platform `--probe` + notification-safe JSON-RPC + duplicate tool detection** — replaced POSIX-only `select()` with a cross-platform reader (now works on Windows too), safely skips server-initiated JSON-RPC notifications before `tools/list`, and fails on duplicate tool names that silently overwrite each other.
-- **Authenticated HTTP/SSE headers + secret hygiene** — checks `headers` for placeholder credentials (`Bearer YOUR_API_KEY`), masks real tokens in both terminal and `--json` output, and sends configured headers during HTTP probes.
-- **Broader client discovery & cleaner output** — auto-discovers project `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json` (with `"servers"` root key support), `~/.claude.json`, and `~/.gemini/config/mcp_config.json`; fixes false trailing-comma errors on valid JSON strings; eliminates duplicated `fix:`/`hint:` text; adds `--version`.
-
-## What's New in v0.3.0
-
-- **Reports always print the config path actually read** — every report starts with the exact config file path, and JSON parse failures now report the precise line/column of the syntax error, so you can jump straight to the offending spot.
-- **Tool-name length checks show the split** — the check now reports `server_prefix_len + tool_name_len = combined_len` separately instead of a single total. It warns when `combined_len` exceeds **60 for Cursor** or **64 for Claude** (shortening the server key is the workaround; hash-truncated names can still trip the client UI warning, and the report notes that). The existing 128-character checks are unchanged.
-- **New `--verbose` flag** — shows each config file's modification time (mtime) and a 12-character short sha256, so you can confirm the file being read is the one you think it is.
-
-## Why?
-
-Most MCP setup failures come down to the same handful of silent traps:
-- GUI apps (`Cursor`, `Claude Desktop`) not inheriting your shell `$PATH` (`npx` / `uvx` not found)
-- Relative script paths breaking because GUI apps have no predictable working directory
-- Invalid JSON, trailing commas, or UTF-8 BOMs
-- Placeholder API keys left in `env`
-- `stdio` servers printing debug logs (`console.log` / `print`) to `stdout` and corrupting JSON-RPC framing
-
-`mcp-doctor` catches all of them locally with zero third-party dependencies.
-
 ## Quick Start
 
-Requires Python 3.9+ (stdlib only):
+**Fastest free try (zero install):** the browser checker at `https://liuzhi1108-bot.github.io/mcp-doctor/` runs 100% offline in your browser.
+
+Or run the CLI locally — requires Python 3.9+ (stdlib only):
 
 ```bash
 git clone https://github.com/liuzhi1108-bot/mcp-doctor.git
@@ -56,6 +28,41 @@ mcp-doctor --config examples/bad-config.json --probe
 # Machine-readable JSON output + hide home directory paths
 mcp-doctor --json --redact
 ```
+One line, clone to first diagnosis on the bundled sample config:
+
+```bash
+git clone https://github.com/liuzhi1108-bot/mcp-doctor.git && cd mcp-doctor && pip install -e . && mcp-doctor --config examples/bad-config.json
+```
+
+## Why?
+
+Most MCP setup failures come down to the same handful of silent traps:
+- GUI apps (`Cursor`, `Claude Desktop`) not inheriting your shell `$PATH` (`npx` / `uvx` not found)
+- Relative script paths breaking because GUI apps have no predictable working directory
+- Invalid JSON, trailing commas, or UTF-8 BOMs
+- Placeholder API keys left in `env`
+- `stdio` servers printing debug logs (`console.log` / `print`) to `stdout` and corrupting JSON-RPC framing
+
+`mcp-doctor` catches all of them locally with zero third-party dependencies.
+
+> Need auto-fix, multi-IDE sync and token budget audits? mcp-doctor Pro adds `--fix`, `--sync`, `--bundle` and `--budget` on top of everything here.
+> See the [Pro listing](https://dagenuity.gumroad.com/l/jpmdx) for the Free vs Pro comparison (Pro tiers: $19 / $39).
+>
+> **Try in your browser (zero install, 100% offline):** open [`docs/index.html`](docs/index.html) locally or publish `/docs` on GitHub Pages (`https://liuzhi1108-bot.github.io/mcp-doctor/`).
+
+## What's New in v0.4.0
+
+- **Zero false positives on npm scoped packages & URLs** — `npx -y @modelcontextprotocol/server-filesystem`, `uvx owner/repo`, CLI flags, and `https://...` args are no longer falsely flagged as relative script paths.
+- **Real GUI `$PATH` trap detection (macOS / Linux)** — when a bare command (`npx`, `uvx`, `node`, etc.) resolves to a user-shell-only path (NVM, Homebrew, `~/.local/bin`, pyenv, volta, conda), `mcp-doctor` now warns and prints the exact absolute path to paste into `"command"`.
+- **Cross-platform `--probe` + notification-safe JSON-RPC + duplicate tool detection** — replaced POSIX-only `select()` with a cross-platform reader (now works on Windows too), safely skips server-initiated JSON-RPC notifications before `tools/list`, and fails on duplicate tool names that silently overwrite each other.
+- **Authenticated HTTP/SSE headers + secret hygiene** — checks `headers` for placeholder credentials (`Bearer YOUR_API_KEY`), masks real tokens in both terminal and `--json` output, and sends configured headers during HTTP probes.
+- **Broader client discovery & cleaner output** — auto-discovers project `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json` (with `"servers"` root key support), `~/.claude.json`, and `~/.gemini/config/mcp_config.json`; fixes false trailing-comma errors on valid JSON strings; eliminates duplicated `fix:`/`hint:` text; adds `--version`.
+
+## What's New in v0.3.0
+
+- **Reports always print the config path actually read** — every report starts with the exact config file path, and JSON parse failures now report the precise line/column of the syntax error, so you can jump straight to the offending spot.
+- **Tool-name length checks show the split** — the check now reports `server_prefix_len + tool_name_len = combined_len` separately instead of a single total. It warns when `combined_len` exceeds **60 for Cursor** or **64 for Claude** (shortening the server key is the workaround; hash-truncated names can still trip the client UI warning, and the report notes that). The existing 128-character checks are unchanged.
+- **New `--verbose` flag** — shows each config file's modification time (mtime) and a 12-character short sha256, so you can confirm the file being read is the one you think it is.
 
 ## What It Checks
 
