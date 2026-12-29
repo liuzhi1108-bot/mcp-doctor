@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix "MCP error -32602: Invalid params" — Unknown Tool &amp; Bad Arguments</title>
+  <meta name="description" content="MCP error -32602 means the server rejected the call before running it: unknown tool name or arguments that do not match the tool's inputSchema. Read the message, refresh tools/list, and resend with exact names and types." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/mcp-error-32602-invalid-params/" />
+  <meta property="og:title" content="Fix &quot;MCP error -32602: Invalid params&quot; — Unknown Tool &amp; Bad Arguments" />
+  <meta property="og:description" content="The server and connection are usually fine. -32602 is a rejected call: wrong tool name, stale tool list, or arguments that fail the inputSchema. Fix it in four steps." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/mcp-error-32602-invalid-params/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "Fix MCP error -32602: Invalid params", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/mcp-error-32602-invalid-params/"}]}, {"@type": "TechArticle", "headline": "Fix \"MCP error -32602: Invalid params\" — Unknown Tool and Bad Arguments", "description": "MCP error -32602 means the server rejected the call before running it: unknown tool name or arguments that do not match the tool's inputSchema.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/mcp-error-32602-invalid-params/", "inLanguage": "en"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What does MCP error -32602 mean?", "acceptedAnswer": {"@type": "Answer", "text": "-32602 is the JSON-RPC 2.0 code for Invalid params. In MCP it is returned when a tools/call names a tool the server does not have, or when the arguments do not match that tool's inputSchema — a missing required field, a number sent as a string, null sent for an optional field, or an enum value the schema does not allow."}}, {"@type": "Question", "name": "Is -32602 a connection problem?", "acceptedAnswer": {"@type": "Answer", "text": "Usually no. The server received the request and rejected it, which means the transport and the initialize handshake worked. Connection failures surface as -32000 Connection closed instead."}}, {"@type": "Question", "name": "How do I fix -32602 on a server I do not maintain?", "acceptedAnswer": {"@type": "Answer", "text": "Reconnect the server or restart the client so the tool list is fresh, update the server if your config pins an old version, and retry with explicit values that match the current inputSchema. List the server's real tools with the MCP Inspector: npx @modelcontextprotocol/inspector --cli --method tools/list -- <your server command>."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="../../all-guides.html">All Guides</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=second_wave_32602&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <span>Error -32602: Invalid Params</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill active" href="../mcp-error-32602-invalid-params/">Error -32602 (Invalid Params)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix &quot;MCP error -32602: Invalid params&quot; — the server rejected the call, not the connection</h1>
+      <p class="lead"><strong>Quick fix:</strong> read the end of the error message — it names the exact problem. Then (1) reconnect the server so your client fetches a fresh <code>tools/list</code>, (2) compare the tool name character-for-character with that list, (3) compare every argument with the tool&#x27;s <code>inputSchema</code> — required fields present, numbers as numbers not strings, optional fields omitted instead of <code>null</code>, enum values spelled exactly as the schema allows — and (4) resend. -32602 is JSON-RPC 2.0 &quot;Invalid params&quot;: the server got your request and refused it before running the tool.</p>
+      <div class="meta-pills"><span class="badge">Protocol: JSON-RPC 2.0</span><span class="badge">Code: -32602 Invalid Params</span><span class="badge">Layer: tools/call &amp; inputSchema</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>1. Tell the two -32602 cases apart from the message</h2></div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>Case A — Unknown tool</h3>
+          <pre class="codebox">MCP error -32602: Tool search_items not found
+MCP error -32602: Unknown tool: invalid_tool_name</pre>
+          <p>The tool was renamed, merged or removed in a server update — or the model invented a name. Your client is working from a stale tool list. Reconnect / restart, then check the name against a fresh <code>tools/list</code>.</p>
+        </div>
+        <div class="compare-col bad">
+          <h3>Case B — Arguments fail the schema</h3>
+          <pre class="codebox">MCP error -32602: Input validation error:
+Invalid arguments for tool add:
+expected number, received string at a
+expected number, received null at limit</pre>
+          <p>The tool exists, but the call does not match its <code>inputSchema</code>: wrong type, a missing required field, <code>null</code> for an optional field, or a value outside the allowed enum. Fix the named field and resend.</p>
+        </div>
+      </div>
+      <p style="margin:12px 0 0;font-size:14.5px;color:#e2e8f0;">This is not <a href="../mcp-error-32000-connection-closed/">-32000 Connection closed</a>. With -32602 the handshake succeeded and the server answered — do not waste time on PATH, API keys or reinstalling the client until you have read the message.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>2. Step-by-step fix</h2></div>
+      <ol class="steps-list">
+        <li><strong>Read the tail of the message.</strong> Servers append the field path and the mismatch (<code>expected number, received string at limit</code>). That line, not the code, tells you the fix.</li>
+        <li><strong>Refresh the tool list.</strong> In Claude Code run <code>/mcp</code> and reconnect the server; in Claude Desktop / Cursor, restart the client. If your config pins a version such as <code>package@1.2.3</code>, compare it with the server&#x27;s current release — pinned servers do not update themselves.</li>
+        <li><strong>List what the server really offers</strong>, with no client in the way: <code>npx @modelcontextprotocol/inspector --cli --method tools/list -- &lt;your server command&gt;</code>. Compare the failing tool name and its <code>inputSchema</code> exactly — names are case-sensitive.</li>
+        <li><strong>Fix the arguments, not the server.</strong> Supply every <code>required</code> field; send numbers and booleans as JSON numbers/booleans, not quoted strings; omit optional fields instead of sending <code>null</code>; use only enum values listed in the schema.</li>
+        <li><strong>Still failing on the same field?</strong> Report the exact full message to the server&#x27;s maintainers. On your own server, accept <code>null</code> for optional arguments (Zod <code>.nullish()</code>, Python <code>int | None = None</code>) and coerce numbers sent as text — those two patterns cause most user-side -32602s.</li>
+        <li><strong>Validate the surrounding config</strong> in the <a href="../../">mcp-doctor playground</a> or with <code>mcp-doctor --config &lt;path&gt;</code> — a broken config file produces startup errors, not -32602, and ruling it out takes a minute.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>3. Where this error shows up in the wild</h2></div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">A real user report on r/mcp (2026-12-20, &quot;Need help troubleshooting MCP -32602 error with Zotero + Claude&quot;) hit exactly this pattern: Claude was connected to a Zotero MCP server, the server was running, and calls still failed with -32602. That combination — connected server, rejected calls — is the signature of a tool-name or argument mismatch, not a dead server. Work the message, the fresh tool list and the schema first; only look at the Zotero local API / port 23119 setup if the error changes to a connection failure.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>4. Frequently Asked Questions (MCP)</h2></div>
+      <div class="faq-item"><h3>What does MCP error -32602 mean?</h3><p>-32602 is the JSON-RPC 2.0 code for Invalid params. In MCP it is returned when a <code>tools/call</code> names a tool the server does not have, or when the arguments do not match that tool&#x27;s <code>inputSchema</code> — a missing required field, a number sent as a string, <code>null</code> sent for an optional field, or an enum value the schema does not allow.</p></div>
+      <div class="faq-item"><h3>Is -32602 a connection problem?</h3><p>Usually no. The server received the request and rejected it, which means the transport and the <code>initialize</code> handshake worked. Connection failures surface as <a href="../mcp-error-32000-connection-closed/">-32000 Connection closed</a> instead.</p></div>
+      <div class="faq-item"><h3>How do I fix -32602 on a server I do not maintain?</h3><p>Reconnect the server or restart the client so the tool list is fresh, update the server if your config pins an old version, and retry with explicit values that match the current <code>inputSchema</code>. List the server&#x27;s real tools with the MCP Inspector: <code>npx @modelcontextprotocol/inspector --cli --method tools/list -- &lt;your server command&gt;</code>.</p></div>
+      <div class="faq-item"><h3>What is the difference between -32602 and -32601?</h3><p>-32601 is Method not found — the JSON-RPC method itself (for example <code>tools/call</code>) is not implemented. -32602 is Invalid params — the method exists, but the tool name or the parameters sent with it are wrong.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Companion Error Pillars</h2></div>
+      <div class="link-grid">
+        <a class="guide-link" href="../mcp-error-32000-connection-closed/"><strong>Error -32000</strong> — Connection Closed<small>stdio pipe, stdout corruption, crashed server</small></a>
+        <a class="guide-link" href="../spawn-npx-enoent/"><strong>spawn npx / uvx ENOENT</strong> — $PATH Trap<small>command not found at server startup</small></a>
+        <a class="guide-link" href="../windows-cmd-enoent/"><strong>Windows cmd /c &amp; Paths</strong> — npx.cmd wrappers<small>Windows 11/10 startup failures</small></a>
+        <a class="guide-link" href="../token-budget-silent-tool-drop/"><strong>Silent Tool Drop</strong> — 60/64/128-char limits<small>tools missing from the list entirely</small></a>
+        <a class="guide-link" href="../../all-guides.html"><strong>All Guides</strong> — Flat directory<small>every mcp-doctor guide on one page</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../../all-guides.html">All Guides</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../mcp-error-32602-invalid-params/">Error -32602</a></span>
+    </footer>
+  </main>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>
