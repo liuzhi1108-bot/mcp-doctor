@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix HTTP MCP Server Missing in Claude Code — "transport" vs "type" in the Config</title>
+  <meta name="description" content="An HTTP MCP server that silently never appears in Claude Code is usually a config key problem: Claude Code reads &quot;type&quot;: &quot;http&quot;, not &quot;transport&quot;: &quot;http&quot;. Rename the key, restart, and verify with claude mcp list." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/claude-code-transport-type-http-server-missing/" />
+  <meta property="og:title" content="Fix HTTP MCP Server Missing in Claude Code — &quot;transport&quot; vs &quot;type&quot; in the Config" />
+  <meta property="og:description" content="No error, no warning — the server just never shows up. Claude Code keys the transport as type, not transport. One-key fix inside." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/claude-code-transport-type-http-server-missing/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "Fix HTTP MCP server missing in Claude Code (transport vs type)", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/claude-code-transport-type-http-server-missing/"}]}, {"@type": "TechArticle", "headline": "Fix HTTP MCP Server Missing in Claude Code — \"transport\" vs \"type\" in the Config", "description": "Claude Code reads the transport from the JSON key \"type\", not \"transport\". An entry written with \"transport\": \"http\" is silently discarded: no error, no warning, the server never appears.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/claude-code-transport-type-http-server-missing/", "inLanguage": "en"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why does my HTTP MCP server not show up in Claude Code at all?", "acceptedAnswer": {"@type": "Answer", "text": "Check the key name in your JSON entry. Claude Code reads the transport from \"type\" (\"http\", \"sse\" or \"stdio\"). An entry that uses \"transport\": \"http\" — a key some other clients and config generators emit — has no recognised type and is silently discarded: no error, no warning, and the server never appears in the session."}}, {"@type": "Question", "name": "Is \"transport\" ever correct in Claude Code?", "acceptedAnswer": {"@type": "Answer", "text": "Yes — as a command-line flag, not a JSON key. claude mcp add --transport http <name> <url> is the correct CLI form. Inside .mcp.json or a --mcp-config file, the same information must be written as \"type\": \"http\" next to the \"url\"."}}, {"@type": "Question", "name": "Why does the same config work in Cursor but not in Claude Code?", "acceptedAnswer": {"@type": "Answer", "text": "Cursor infers an HTTP transport from the presence of a \"url\" field, so an entry without \"type\" still loads there. Claude Code does not infer it: a URL entry needs an explicit \"type\": \"http\" (\"streamable-http\" is accepted as an alias), otherwise it is not loaded as a remote server."}}, {"@type": "Question", "name": "How do I verify the fix?", "acceptedAnswer": {"@type": "Answer", "text": "Run claude mcp list or claude mcp get <name> and confirm the server is now listed. For a headless check, feed the file to claude -p --output-format stream-json --verbose --strict-mcp-config --mcp-config <file> and read the mcp_servers array on the system/init line — before the fix it is empty, after the fix the server appears with a pending or connected status."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="../../all-guides.html">All Guides</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=second_wave_transport_type&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <span>HTTP Server Missing (transport vs type)</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../mcp-error-32602-invalid-params/">Error -32602 (Invalid Params)</a><a class="lang-pill active" href="../claude-code-transport-type-http-server-missing/">transport vs type (Server Missing)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix HTTP MCP server missing in Claude Code — the config says &quot;transport&quot;, Claude Code reads &quot;type&quot;</h1>
+      <p class="lead"><strong>Quick fix:</strong> in your <code>.mcp.json</code> / <code>--mcp-config</code> entry, rename the key <code>&quot;transport&quot;: &quot;http&quot;</code> to <code>&quot;type&quot;: &quot;http&quot;</code>, keep the <code>&quot;url&quot;</code> as it is, then restart Claude Code and check <code>claude mcp list</code>. Claude Code keys the transport as <code>type</code>, not <code>transport</code> — an entry with the wrong key is <strong>silently discarded</strong>: no error, no warning, the server just never appears.</p>
+      <div class="meta-pills"><span class="badge">Client: Claude Code</span><span class="badge">Symptom: server missing, zero errors</span><span class="badge">Layer: mcpServers JSON config</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>1. The broken entry vs the working entry</h2></div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>Broken — server never appears</h3>
+          <pre class="codebox">{
+  "mcpServers": {
+    "probe": {
+      "transport": "http",
+      "url": "http://localhost:8080/mcp"
+    }
+  }
+}</pre>
+          <p>The <code>transport</code> key is what some other clients and config generators emit. Claude Code does not recognise it, the entry has no valid <code>type</code>, and it is dropped without a message.</p>
+        </div>
+        <div class="compare-col">
+          <h3>Working — same server, one key renamed</h3>
+          <pre class="codebox">{
+  "mcpServers": {
+    "probe": {
+      "type": "http",
+      "url": "http://localhost:8080/mcp"
+    }
+  }
+}</pre>
+          <p>Reproduced against <code>claude</code> 2.1.201: same file, same server, one key changed — <code>transport</code> gives <code>mcp_servers = []</code> on the init line, <code>type</code> gives the server back as <code>pending</code>/connected.</p>
+        </div>
+      </div>
+      <p style="margin:12px 0 0;font-size:14.5px;color:#e2e8f0;">This is not <a href="../mcp-error-32000-connection-closed/">-32000 Connection closed</a> and not an <a href="../spawn-npx-enoent/">ENOENT startup failure</a>: the server is never even attempted, so there is no error anywhere to grep for. The only tell is an empty server list.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>2. Step-by-step fix</h2></div>
+      <ol class="steps-list">
+        <li><strong>Find every remote entry</strong> in <code>.mcp.json</code>, <code>~/.claude.json</code> or the file you pass with <code>--mcp-config</code> — any entry that has a <code>url</code> but says <code>&quot;transport&quot;</code> (or has no transport key at all).</li>
+        <li><strong>Rename the key:</strong> <code>&quot;transport&quot;: &quot;http&quot;</code> → <code>&quot;type&quot;: &quot;http&quot;</code>. For a legacy SSE server use <code>&quot;type&quot;: &quot;sse&quot;</code>; <code>&quot;streamable-http&quot;</code> is accepted as an alias for <code>http</code>. Local process servers use <code>&quot;type&quot;: &quot;stdio&quot;</code> with <code>command</code>/<code>args</code> instead of <code>url</code>.</li>
+        <li><strong>Do not &quot;fix&quot; the CLI form.</strong> <code>claude mcp add --transport http &lt;name&gt; &lt;url&gt;</code> is correct as a command — <code>--transport</code> is a flag there. Only the JSON key is <code>type</code>. If you add servers with the CLI, it writes the right key for you.</li>
+        <li><strong>Restart and verify:</strong> run <code>claude mcp list</code> (or <code>/mcp</code> inside a session) and confirm the server is listed. Headless check: <code>claude -p --output-format stream-json --verbose --strict-mcp-config --mcp-config &lt;file&gt;</code> and read <code>mcp_servers</code> on the <code>system/init</code> line — empty before the fix, populated after.</li>
+        <li><strong>Still missing?</strong> Work the remaining silent-drop causes in order: the entry sits under a top-level <code>servers</code> key instead of <code>mcpServers</code>; the file is at the repo root expectation but placed inside <code>.claude/</code>; a project <code>.mcp.json</code> server is still pending your approval; or the JSON itself is invalid — validate the whole file in the <a href="../../">mcp-doctor playground</a> or with <code>mcp-doctor --config &lt;path&gt;</code>.</li>
+        <li><strong>Copied the entry from Cursor?</strong> That is the usual origin of this bug: Cursor infers HTTP from <code>url</code> alone, Claude Code does not. Any config block pasted from another client needs the <code>type</code> key added before it will load in Claude Code.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>3. Where this error shows up in the wild</h2></div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">A real report on GitHub (Podiom/Podiom issue #674, 2026-12-28, &quot;HTTP MCP servers never reach Claude — the generated config uses &lsquo;transport&rsquo; where Claude requires &lsquo;type&rsquo;&quot;) traced exactly this: a tool generated <code>--mcp-config</code> entries with <code>&quot;transport&quot;: &quot;http&quot;</code>, and every HTTP server it added was missing from every Claude Code turn — while the same servers worked in Codex. The reporter reproduced it against the installed <code>claude</code> 2.1.201 by changing one key and watching <code>mcp_servers</code> go from <code>[]</code> to populated. If a generator, template or another client wrote your config, check this key first.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>4. Frequently Asked Questions (MCP)</h2></div>
+      <div class="faq-item"><h3>Why does my HTTP MCP server not show up in Claude Code at all?</h3><p>Check the key name in your JSON entry. Claude Code reads the transport from <code>&quot;type&quot;</code> (<code>http</code>, <code>sse</code> or <code>stdio</code>). An entry that uses <code>&quot;transport&quot;: &quot;http&quot;</code> — a key some other clients and config generators emit — has no recognised type and is silently discarded: no error, no warning, and the server never appears in the session.</p></div>
+      <div class="faq-item"><h3>Is &quot;transport&quot; ever correct in Claude Code?</h3><p>Yes — as a command-line flag, not a JSON key. <code>claude mcp add --transport http &lt;name&gt; &lt;url&gt;</code> is the correct CLI form. Inside <code>.mcp.json</code> or a <code>--mcp-config</code> file, the same information must be written as <code>&quot;type&quot;: &quot;http&quot;</code> next to the <code>&quot;url&quot;</code>.</p></div>
+      <div class="faq-item"><h3>Why does the same config work in Cursor but not in Claude Code?</h3><p>Cursor infers an HTTP transport from the presence of a <code>url</code> field, so an entry without <code>type</code> still loads there. Claude Code does not infer it: a URL entry needs an explicit <code>&quot;type&quot;: &quot;http&quot;</code> (<code>streamable-http</code> is accepted as an alias), otherwise it is not loaded as a remote server.</p></div>
+      <div class="faq-item"><h3>How do I verify the fix?</h3><p>Run <code>claude mcp list</code> or <code>claude mcp get &lt;name&gt;</code> and confirm the server is now listed. For a headless check, feed the file to <code>claude -p --output-format stream-json --verbose --strict-mcp-config --mcp-config &lt;file&gt;</code> and read the <code>mcp_servers</code> array on the <code>system/init</code> line — before the fix it is empty, after the fix the server appears.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Companion Error Pillars</h2></div>
+      <div class="link-grid">
+        <a class="guide-link" href="../mcp-error-32000-connection-closed/"><strong>Error -32000</strong> — Connection Closed<small>stdio pipe, stdout corruption, crashed server</small></a>
+        <a class="guide-link" href="../mcp-error-32602-invalid-params/"><strong>Error -32602</strong> — Invalid Params<small>unknown tool &amp; bad arguments</small></a>
+        <a class="guide-link" href="../spawn-npx-enoent/"><strong>spawn npx / uvx ENOENT</strong> — $PATH Trap<small>command not found at server startup</small></a>
+        <a class="guide-link" href="../token-budget-silent-tool-drop/"><strong>Silent Tool Drop</strong> — 60/64/128-char limits<small>tools missing from the list entirely</small></a>
+        <a class="guide-link" href="../../all-guides.html"><strong>All Guides</strong> — Flat directory<small>every mcp-doctor guide on one page</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../../all-guides.html">All Guides</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../mcp-error-32602-invalid-params/">Error -32602</a></span>
+    </footer>
+  </main>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>
