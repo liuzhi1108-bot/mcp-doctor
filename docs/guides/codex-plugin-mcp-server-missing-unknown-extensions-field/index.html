@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix a Codex Plugin's MCP Server Missing from "codex mcp list" — Unknown "extensions" Field in mcp.json</title>
+  <meta name="description" content="A Codex plugin shows as installed and enabled and its skills load, but its MCP server never appears in codex mcp list, so sign-in is never offered. In the reported case the plugin's mcp.json carried an extensions field Codex does not know: removing mcpServers.&lt;name&gt;.extensions made the same server appear as not_logged_in." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/codex-plugin-mcp-server-missing-unknown-extensions-field/" />
+  <meta property="og:title" content="Fix a Codex Plugin MCP Server That Never Appears — Unknown extensions Field in mcp.json" />
+  <meta property="og:description" content="Plugin installed, skills loaded, server missing: Codex reported an unknown extensions field while parsing the plugin's mcp.json. Delete that one key and the server shows up as not_logged_in, ready for sign-in." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/codex-plugin-mcp-server-missing-unknown-extensions-field/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "Fix a Codex plugin MCP server missing because of an unknown extensions field", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/codex-plugin-mcp-server-missing-unknown-extensions-field/"}]}, {"@type": "TechArticle", "headline": "Fix a Codex Plugin's MCP Server Missing from \"codex mcp list\" — Unknown \"extensions\" Field in mcp.json", "description": "A Codex plugin (Molted 0.3.0, reported 2026-12-29) showed as installed and enabled and its skills loaded, but its MCP server never appeared and sign-in was never offered. Codex reported an unknown extensions field when parsing the plugin's mcp.json; removing mcpServers.molted.extensions, keeping the same streamable HTTP URL, made Codex discover OAuth and list the server as not_logged_in.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/codex-plugin-mcp-server-missing-unknown-extensions-field/", "inLanguage": "en"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why is my Codex plugin installed but its MCP server missing from codex mcp list?", "acceptedAnswer": {"@type": "Answer", "text": "Check the plugin's own mcp.json before you check the server. In the reported case (Molted 0.3.0 on Codex CLI 0.179.0) the plugin was installed and enabled and both skills loaded, but Codex reported an unknown extensions field when parsing plugins/molted/mcp.json, and the server was never discovered — so it never appeared in codex mcp list and setup could not offer sign-in. Removing just the mcpServers.molted.extensions key, with the same streamable HTTP URL kept, made the server appear as not_logged_in."}}, {"@type": "Question", "name": "What exactly do I remove from mcp.json?", "acceptedAnswer": {"@type": "Answer", "text": "Remove the extensions key inside that server's entry — mcpServers.<server-name>.extensions — and nothing else. Keep the server's URL and every other field exactly as they are. In the reported case that single removal was tested in an isolated install: the same URL then let Codex discover OAuth, list the server as not_logged_in, and start browser approval with CIMD."}}, {"@type": "Question", "name": "I am a user, not the plugin author. Can I fix this myself?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, locally: find the installed plugin's mcp.json, delete the extensions key under the missing server's entry, then re-run codex mcp list in a fresh profile or after reinstalling the plugin. The durable fix belongs to the plugin author, who needs to ship a manifest without that field — a plugin update can overwrite your local edit, so if the server disappears again after an update, check whether the field came back."}}, {"@type": "Question", "name": "How do I know the fix worked?", "acceptedAnswer": {"@type": "Answer", "text": "Run codex mcp list again. Before the fix the plugin appears in codex plugin list but the server is absent from codex mcp list. After removing the extensions key the server is listed as not_logged_in — that is the healthy pre-sign-in state: the server is discovered, and sign-in (browser approval) can now be offered and completed."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="../../all-guides.html">All Guides</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=second_wave_codex_plugin_extensions&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <span>Codex Plugin Server Missing (Unknown extensions Field)</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../mcp-error-32602-invalid-params/">Error -32602 (Invalid Params)</a><a class="lang-pill" href="../claude-code-transport-type-http-server-missing/">transport vs type (Server Missing)</a><a class="lang-pill" href="../claude-code-plugin-mcp-needs-authentication-duplicate/">Needs Authentication (Duplicate)</a><a class="lang-pill active" href="../codex-plugin-mcp-server-missing-unknown-extensions-field/">Codex Plugin (extensions Field)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix a Codex plugin whose MCP server never appears in <code>codex mcp list</code> — unknown <code>extensions</code> field in the plugin's mcp.json</h1>
+      <p class="lead"><strong>Quick fix:</strong> if the plugin shows as installed and enabled, its skills load, but its MCP server is missing and sign-in is never offered, open the <strong>plugin's own <code>mcp.json</code></strong> and delete the <strong><code>extensions</code> key inside that server's entry</strong> (<code>mcpServers.&lt;name&gt;.extensions</code>). Keep the URL and everything else unchanged. In the reported case that one removal made Codex discover the same server, list it as <code>not_logged_in</code>, and offer browser sign-in. Then run <code>codex mcp list</code> again to verify.</p>
+      <div class="meta-pills"><span class="badge">Client: Codex CLI 0.179.0</span><span class="badge">Symptom: plugin installed, skills load, MCP server missing</span><span class="badge">Layer: plugin mcp.json manifest parsing</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>1. What you are actually looking at</h2></div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>Before the fix</h3>
+          <pre class="codebox">$ codex plugin list --marketplace email-skills
+molted  installed, enabled        # plugin is there
+
+$ codex mcp list
+# (the plugin's MCP server is not listed at all)
+
+# parsing plugins/molted/mcp.json:
+# unknown `extensions` field reported</pre>
+          <p>The plugin itself is fine — it installs, it is enabled, and its skills load. The failure is at <strong>server discovery</strong>: because the server never appears, setup cannot offer sign-in, so it looks like an auth problem when nothing has even tried to authenticate.</p>
+        </div>
+        <div class="compare-col">
+          <h3>After removing one key</h3>
+          <pre class="codebox">// plugins/molted/mcp.json — remove only this key:
+{
+  "mcpServers": {
+    "molted": {
+      "url": "https://… (unchanged)",
+      "extensions": { }   // &lt;-- delete this key
+    }
+  }
+}
+
+$ codex mcp list
+molted  not_logged_in   # discovered, ready for sign-in</pre>
+          <p>Same plugin, same streamable HTTP URL. With the <code>extensions</code> key gone, Codex discovers OAuth, lists the server as <code>not_logged_in</code>, and can start browser approval (CIMD in the reported case). <code>not_logged_in</code> is the healthy state here — it means the server was found.</p>
+        </div>
+      </div>
+      <p style="margin:12px 0 0;font-size:14.5px;color:#e2e8f0;">Why it is easy to misdiagnose: every visible sign points at the plugin or at sign-in — the plugin is listed, the skills work, and the missing piece is a login that is never offered. The actual fault sits one layer earlier, in the manifest Codex parses to discover the server. This is not a <a href="../mcp-error-32000-connection-closed/">-32000 connection failure</a> and not a token problem: no connection was ever attempted, because the server was skipped at parse time.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>2. Step-by-step fix</h2></div>
+      <ol class="steps-list">
+        <li><strong>Split the symptom in two.</strong> Run <code>codex plugin list</code> and <code>codex mcp list</code>. If the plugin is installed and enabled (and its skills load) but its server is absent from <code>codex mcp list</code>, you have a discovery problem, not a sign-in problem — continue here. If the server is listed, this page does not apply.</li>
+        <li><strong>Open the plugin's mcp.json.</strong> Find the missing server's entry under <code>mcpServers</code> and look for an <code>extensions</code> key inside that entry. That is the field Codex reported as unknown in the reported case.</li>
+        <li><strong>Delete only the <code>extensions</code> key.</strong> Remove <code>mcpServers.&lt;name&gt;.extensions</code> and leave the URL and every other field exactly as shipped. Changing the URL or other fields at the same time makes the result impossible to attribute — the reported fix changed nothing else.</li>
+        <li><strong>Re-check discovery.</strong> Reinstall the plugin or start from a fresh profile, then run <code>codex mcp list</code>. The server should now be listed as <code>not_logged_in</code>.</li>
+        <li><strong>Sign in.</strong> With the server discovered, setup can offer sign-in; complete the browser approval. In the reported case Codex discovered OAuth and started browser approval with CIMD once the field was removed.</li>
+        <li><strong>If you maintain the plugin:</strong> ship a manifest without the <code>extensions</code> key, and test a clean install through server discovery — checking that the skills load is not enough, because this failure leaves the skills working while the server is missing. A passing test finds the server before login and still requires OAuth for access.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>3. Where this error shows up in the wild</h2></div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">A real report on GitHub (chunkydotdev/email-skills issue #11, 2026-12-29, &quot;Codex loads the Molted 0.3.0 skills but skips the MCP server before sign-in&quot;) documents exactly this: Molted 0.3.0 showed up as installed and enabled in Codex CLI 0.179.0 and both skills loaded, but the MCP server never appeared, so setup could not offer sign-in. Codex reported an unknown <code>extensions</code> field when parsing <code>plugins/molted/mcp.json</code>. In an isolated install, removing just <code>mcpServers.molted.extensions</code> — keeping the same streamable HTTP URL — let Codex discover OAuth, and the server appeared as <code>not_logged_in</code> with browser approval available. The issue is still open. If a Codex plugin's skills work but its server is nowhere to be found, check the plugin's manifest before you touch tokens or reinstall the server.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>4. Frequently Asked Questions (MCP)</h2></div>
+      <div class="faq-item"><h3>Why is my Codex plugin installed but its MCP server missing from codex mcp list?</h3><p>Check the plugin's own <code>mcp.json</code> before you check the server. In the reported case (Molted 0.3.0 on Codex CLI 0.179.0) the plugin was installed and enabled and both skills loaded, but Codex reported an unknown <code>extensions</code> field when parsing <code>plugins/molted/mcp.json</code>, and the server was never discovered — so it never appeared in <code>codex mcp list</code> and setup could not offer sign-in. Removing just the <code>mcpServers.molted.extensions</code> key, with the same streamable HTTP URL kept, made the server appear as <code>not_logged_in</code>.</p></div>
+      <div class="faq-item"><h3>What exactly do I remove from mcp.json?</h3><p>Remove the <code>extensions</code> key inside that server's entry — <code>mcpServers.&lt;server-name&gt;.extensions</code> — and nothing else. Keep the server's URL and every other field exactly as they are. In the reported case that single removal was tested in an isolated install: the same URL then let Codex discover OAuth, list the server as <code>not_logged_in</code>, and start browser approval with CIMD.</p></div>
+      <div class="faq-item"><h3>I am a user, not the plugin author. Can I fix this myself?</h3><p>Yes, locally: find the installed plugin's <code>mcp.json</code>, delete the <code>extensions</code> key under the missing server's entry, then re-run <code>codex mcp list</code> in a fresh profile or after reinstalling the plugin. The durable fix belongs to the plugin author, who needs to ship a manifest without that field — a plugin update can overwrite your local edit, so if the server disappears again after an update, check whether the field came back.</p></div>
+      <div class="faq-item"><h3>How do I know the fix worked?</h3><p>Run <code>codex mcp list</code> again. Before the fix the plugin appears in <code>codex plugin list</code> but the server is absent from <code>codex mcp list</code>. After removing the <code>extensions</code> key the server is listed as <code>not_logged_in</code> — that is the healthy pre-sign-in state: the server is discovered, and sign-in (browser approval) can now be offered and completed.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Companion Error Pillars</h2></div>
+      <div class="link-grid">
+        <a class="guide-link" href="../claude-code-transport-type-http-server-missing/"><strong>HTTP Server Missing</strong> — transport vs type<small>the config key that silently drops a server</small></a>
+        <a class="guide-link" href="../claude-code-plugin-mcp-needs-authentication-duplicate/"><strong>Needs Authentication</strong> — Plugin vs Connector Duplicate<small>one server listed twice in Claude Code</small></a>
+        <a class="guide-link" href="../mcp-error-32000-connection-closed/"><strong>Error -32000</strong> — Connection Closed<small>stdio pipe, stdout corruption, crashed server</small></a>
+        <a class="guide-link" href="../mcp-error-32602-invalid-params/"><strong>Error -32602</strong> — Invalid Params<small>unknown tool &amp; bad arguments</small></a>
+        <a class="guide-link" href="../../all-guides.html"><strong>All Guides</strong> — Flat directory<small>every mcp-doctor guide on one page</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../../all-guides.html">All Guides</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../mcp-error-32602-invalid-params/">Error -32602</a></span>
+    </footer>
+  </main>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>
