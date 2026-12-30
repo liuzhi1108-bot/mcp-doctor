@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix "Needs authentication" in Claude Code for a Plugin MCP Server Already Connected as a claude.ai Connector</title>
+  <meta name="description" content="Claude Code shows &quot;Needs authentication&quot; for a plugin's MCP server even though the same server is already connected as a claude.ai connector. It is one server listed twice: use the connected connector copy, or sign in to the plugin copy once — here is how to tell which copy you are looking at." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/claude-code-plugin-mcp-needs-authentication-duplicate/" />
+  <meta property="og:title" content="Fix &quot;Needs authentication&quot; in Claude Code — Plugin MCP Server vs Its Own claude.ai Connector" />
+  <meta property="og:description" content="Same server, same URL, two entries: the connector is connected, the synced plugin copy asks for a second sign-in. Which copy to use, and how to verify it." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/claude-code-plugin-mcp-needs-authentication-duplicate/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "Fix Needs authentication for a plugin MCP server already connected as a claude.ai connector", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/claude-code-plugin-mcp-needs-authentication-duplicate/"}]}, {"@type": "TechArticle", "headline": "Fix \"Needs authentication\" in Claude Code for a Plugin MCP Server Already Connected as a claude.ai Connector", "description": "A plugin added on claude.ai syncs to Claude Code and its bundled remote MCP server appears twice at the same URL: once as the claude.ai connector (connected) and once as the plugin's own server (Needs authentication). claude mcp list suppresses the connected connector and shows only the unsigned plugin copy.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/claude-code-plugin-mcp-needs-authentication-duplicate/", "inLanguage": "en"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why does Claude Code say \"Needs authentication\" for a server I already connected on claude.ai?", "acceptedAnswer": {"@type": "Answer", "text": "Because the server exists twice. A plugin you added on claude.ai offers its bundled remote MCP server as a connector there, and the plugin also syncs to Claude Code carrying its own copy of that server. Claude Code ranks plugin-provided servers above claude.ai connectors and matches duplicates by endpoint, so the plugin copy is treated as the entry and the connected connector is suppressed in claude mcp list — leaving the unsigned plugin copy shown as \"Needs authentication\", even though the same URL is already connected through the connector."}}, {"@type": "Question", "name": "Do I have to sign in a second time?", "acceptedAnswer": {"@type": "Answer", "text": "Not to use the server in an interactive session. On Claude Code 2.1.348 or later, a plugin server that is not signed in no longer hides its claude.ai connector in interactive terminal sessions, so the connector entry in /mcp is connected and its tools are available — use that copy. Signing in to the plugin copy once is only needed if you want the plugin copy itself (the higher-precedence entry, and the one claude mcp list shows) to be the connected one."}}, {"@type": "Question", "name": "Why does /mcp show both copies but claude mcp list shows only one?", "acceptedAnswer": {"@type": "Answer", "text": "The two views apply the duplicate rule differently. /mcp lists the connected claude.ai connector and, since 2.1.348, no longer hides it behind the unsigned plugin server. claude mcp list still takes the plugin server as the entry for that endpoint, suppresses the connector (the debug log prints \"Suppressing claude.ai connector\"), and reports the plugin copy as \"Needs authentication\". Same server, same URL — the list is showing you the other copy."}}, {"@type": "Question", "name": "How do I confirm it is really the same server and not two different ones?", "acceptedAnswer": {"@type": "Answer", "text": "Open each entry's detail page from /mcp and compare the URL. If the plugin server's URL is identical to the connector's URL, it is the duplicate case on this page. If the URLs differ, it is a genuinely separate server that needs its own sign-in, and none of the duplicate workarounds apply."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="../../all-guides.html">All Guides</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=second_wave_plugin_needs_auth&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <span>Needs Authentication (Plugin vs Connector Duplicate)</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../mcp-error-32602-invalid-params/">Error -32602 (Invalid Params)</a><a class="lang-pill" href="../claude-code-transport-type-http-server-missing/">transport vs type (Server Missing)</a><a class="lang-pill active" href="../claude-code-plugin-mcp-needs-authentication-duplicate/">Needs Authentication (Duplicate)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix &quot;Needs authentication&quot; in Claude Code when the same MCP server is already connected as a claude.ai connector</h1>
+      <p class="lead"><strong>Quick fix:</strong> you do not have a broken server — you have <strong>one server listed twice</strong>. A plugin you added on claude.ai syncs to Claude Code and carries its own copy of the remote MCP server you already connected there as a connector. In an interactive session, open <code>/mcp</code> and use the <strong>claude.ai connector entry — it is already connected</strong> (update to Claude Code <strong>2.1.348+</strong> first, so the unsigned plugin copy no longer hides it). Only sign in to the plugin copy if you want that copy — the one <code>claude mcp list</code> shows — to be the connected entry. Before anything else, open both entries in <code>/mcp</code> and confirm the URLs are identical: same URL means duplicate, different URL means a genuinely separate server.</p>
+      <div class="meta-pills"><span class="badge">Client: Claude Code 2.1.348+</span><span class="badge">Symptom: ! Needs authentication, server already connected</span><span class="badge">Layer: plugin sync vs claude.ai connectors</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>1. What you are actually looking at</h2></div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>What claude mcp list shows</h3>
+          <pre class="codebox">$ claude mcp list
+plugin:&lt;name&gt;: https://… (HTTP) - ! Needs authentication
+
+# debug log (claude --debug-file … mcp list):
+[DEBUG] Suppressing claude.ai connector</pre>
+          <p>The list takes the <strong>plugin's copy</strong> as the entry for that endpoint and suppresses the connector — so the one line you see is the unsigned copy, and the connected connector is invisible here.</p>
+        </div>
+        <div class="compare-col">
+          <h3>What /mcp shows for the same server</h3>
+          <pre class="codebox">/mcp
+  claude.ai connector  …  ✔ Connected
+  plugin server        …  needs sign-in
+/plugin
+  plugin server        …  Needs attention</pre>
+          <p>Same URL, two entries. On claude.ai, a plugin's remote server is offered as a connector with a <strong>single sign-in</strong> — that sign-in is real, and the connector copy works. The second sign-in demand comes from the synced plugin copy, not from the server.</p>
+        </div>
+      </div>
+      <p style="margin:12px 0 0;font-size:14.5px;color:#e2e8f0;">Why it happens: Claude Code's precedence rules rank <strong>plugin-provided servers above claude.ai connectors</strong>, and duplicates are matched by endpoint (URL or command). That ranking was built for servers you configure yourself; a synced plugin arrives from claude.ai <em>alongside</em> its connector, but the plugin copy is still treated as the surviving entry — before its sign-in state is ever considered. This is not an expired token and not a <a href="../mcp-error-32000-connection-closed/">-32000 connection failure</a>: nothing tried to connect and failed.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>2. Step-by-step fix</h2></div>
+      <ol class="steps-list">
+        <li><strong>Confirm it is the duplicate case.</strong> Run <code>/mcp</code>, open the detail page of the plugin server and of the claude.ai connector, and compare the URLs character for character. Identical URL → continue here. Different URL → stop: that is a separate server that genuinely needs its own sign-in.</li>
+        <li><strong>Update Claude Code to 2.1.348 or later.</strong> Since 2.1.348, a plugin server that is not signed in no longer hides its claude.ai connector in interactive terminal sessions. (The cloud-session form of this same problem was fixed earlier, in 2.1.317.) On an older build the connected connector may not appear at all, which makes the duplicate look like a plain sign-in failure.</li>
+        <li><strong>Use the connector copy in interactive sessions.</strong> In <code>/mcp</code>, the claude.ai connector entry for that URL is already <code>✔ Connected</code> and its tools are available. You do not need a second sign-in to use the server — the &quot;Needs authentication&quot; line belongs to the other copy.</li>
+        <li><strong>If you want the plugin copy to be the connected one, sign in to it once.</strong> The plugin copy is the higher-precedence entry and the only one <code>claude mcp list</code> reports, so if you rely on the list output or on non-interactive runs, complete the sign-in for the plugin server from <code>/mcp</code>. Afterwards the plugin copy connects and the connector is the suppressed duplicate instead.</li>
+        <li><strong>Or mute the plugin copy — knowing the limit.</strong> You can disable the plugin's server in <code>/mcp</code>, but per the current behaviour that disable applies to the <strong>current project only</strong>; the entry and its &quot;Needs attention&quot; listing in <code>/plugin</code> can reappear in other projects. It is a per-project quiet-down, not a global fix.</li>
+        <li><strong>Verify.</strong> In <code>/mcp</code>, one of the two entries for that URL should read <code>✔ Connected</code> and its tools should be callable in the session. Treat <code>claude mcp list</code> with care until the underlying bug is fixed: it may keep showing the plugin copy's sign-in state even while the connector copy is connected and working.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>3. Where this error shows up in the wild</h2></div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">A real report on GitHub (anthropics/claude-code issue #120749, 2026-12-26, &quot;<code>/mcp</code> and <code>claude mcp list</code> say a synced plugin's server needs sign-in when its claude.ai connector is already connected&quot;) documents exactly this: the reporter connected a plugin's bundled server (the report names <code>adobe-for-creativity</code>) from the plugin's Connectors tab on claude.ai, never installed the plugin in Claude Code, and after sync the server appeared twice — connector connected, plugin copy demanding sign-in, with <code>claude mcp list</code> hiding the connector entirely. The issue is still open; earlier reports of the same list output (#98841) and of the same duplicate behaviour (#105932) were closed for inactivity, and a related desktop-app form is tracked in #118053. If your server &quot;needs authentication&quot; but you can already use it from claude.ai, check for the duplicate before you touch tokens or config.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>4. Frequently Asked Questions (MCP)</h2></div>
+      <div class="faq-item"><h3>Why does Claude Code say &quot;Needs authentication&quot; for a server I already connected on claude.ai?</h3><p>Because the server exists twice. A plugin you added on claude.ai offers its bundled remote MCP server as a connector there, and the plugin also syncs to Claude Code carrying its own copy of that server. Claude Code ranks plugin-provided servers above claude.ai connectors and matches duplicates by endpoint, so the plugin copy is treated as the entry and the connected connector is suppressed in <code>claude mcp list</code> — leaving the unsigned plugin copy shown as &quot;Needs authentication&quot;, even though the same URL is already connected through the connector.</p></div>
+      <div class="faq-item"><h3>Do I have to sign in a second time?</h3><p>Not to use the server in an interactive session. On Claude Code 2.1.348 or later, a plugin server that is not signed in no longer hides its claude.ai connector in interactive terminal sessions, so the connector entry in <code>/mcp</code> is connected and its tools are available — use that copy. Signing in to the plugin copy once is only needed if you want the plugin copy itself (the higher-precedence entry, and the one <code>claude mcp list</code> shows) to be the connected one.</p></div>
+      <div class="faq-item"><h3>Why does /mcp show both copies but claude mcp list shows only one?</h3><p>The two views apply the duplicate rule differently. <code>/mcp</code> lists the connected claude.ai connector and, since 2.1.348, no longer hides it behind the unsigned plugin server. <code>claude mcp list</code> still takes the plugin server as the entry for that endpoint, suppresses the connector (the debug log prints &quot;Suppressing claude.ai connector&quot;), and reports the plugin copy as &quot;Needs authentication&quot;. Same server, same URL — the list is showing you the other copy.</p></div>
+      <div class="faq-item"><h3>How do I confirm it is really the same server and not two different ones?</h3><p>Open each entry's detail page from <code>/mcp</code> and compare the URL. If the plugin server's URL is identical to the connector's URL, it is the duplicate case on this page. If the URLs differ, it is a genuinely separate server that needs its own sign-in, and none of the duplicate workarounds apply.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Companion Error Pillars</h2></div>
+      <div class="link-grid">
+        <a class="guide-link" href="../claude-code-transport-type-http-server-missing/"><strong>HTTP Server Missing</strong> — transport vs type<small>the config key that silently drops a server</small></a>
+        <a class="guide-link" href="../mcp-error-32000-connection-closed/"><strong>Error -32000</strong> — Connection Closed<small>stdio pipe, stdout corruption, crashed server</small></a>
+        <a class="guide-link" href="../mcp-error-32602-invalid-params/"><strong>Error -32602</strong> — Invalid Params<small>unknown tool &amp; bad arguments</small></a>
+        <a class="guide-link" href="../token-budget-silent-tool-drop/"><strong>Silent Tool Drop</strong> — 60/64/128-char limits<small>tools missing from the list entirely</small></a>
+        <a class="guide-link" href="../../all-guides.html"><strong>All Guides</strong> — Flat directory<small>every mcp-doctor guide on one page</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../../all-guides.html">All Guides</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../mcp-error-32602-invalid-params/">Error -32602</a></span>
+    </footer>
+  </main>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>
