@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix "ImportError: cannot import name 'McpError' from 'mcp'" — Python MCP Server Won't Start on mcp 2.x</title>
+  <meta name="description" content="A Python MCP server that worked before now exits on startup with ImportError: cannot import name 'McpError' from 'mcp'. The mcp Python SDK 2.x renamed McpError to MCPError, and servers with no upper bound on mcp pull 2.x on a fresh install. Pin mcp&lt;2 at launch (uvx --with 'mcp&lt;2') to start today; the durable fix is the MCPError rename or a dependency cap." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/python-mcp-importerror-cannot-import-name-mcperror/" />
+  <meta property="og:title" content="Fix a Python MCP Server That Won't Start: cannot import name 'McpError' (mcp 2.x)" />
+  <meta property="og:description" content="Fresh install, instant crash: the mcp Python SDK 2.x renamed McpError to MCPError. Pin mcp&lt;2 in the launch command to get the server back, or port the import if you maintain the server." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/python-mcp-importerror-cannot-import-name-mcperror/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "Fix ImportError cannot import name McpError from mcp (Python SDK 2.x)", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/python-mcp-importerror-cannot-import-name-mcperror/"}]}, {"@type": "TechArticle", "headline": "Fix \"ImportError: cannot import name 'McpError' from 'mcp'\" — Python MCP Server Won't Start on mcp 2.x", "description": "Version 2 of the mcp Python SDK renamed the McpError exception class to MCPError. A server whose dependencies ask for mcp>=1.x with no upper bound resolves 2.x on a fresh install and crashes at import time, before any handshake. Pinning mcp<2 for the launch (for example uvx --with 'mcp<2') restores the 1.x SDK the server was written against; server authors can instead port the import to MCPError or cap the dependency.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/python-mcp-importerror-cannot-import-name-mcperror/", "inLanguage": "en"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why did my MCP server break when I changed nothing?", "acceptedAnswer": {"@type": "Answer", "text": "Because a fresh install re-resolves dependencies. If the server's package declares mcp>=1.x with no upper bound, the installer now picks the mcp Python SDK 2.x, which renamed McpError to MCPError. The server's old import line then fails the moment the process starts. Cached older environments keep working, which is why the same server can run on one machine and crash on a new install."}}, {"@type": "Question", "name": "What is the difference between McpError and MCPError?", "acceptedAnswer": {"@type": "Answer", "text": "They are the same exception class under two names. McpError is the name in mcp Python SDK 1.x; version 2 renamed it to MCPError for consistent acronym styling, and MCPError is exported from the top-level mcp package (from mcp import MCPError). The constructor also changed: in 2.x you pass code, message and optional data directly instead of wrapping an ErrorData object."}}, {"@type": "Question", "name": "Is pinning mcp<2 safe, or just a stopgap?", "acceptedAnswer": {"@type": "Answer", "text": "It is the right short-term fix and the one server maintainers themselves recommend as the quick fix: it restores the exact 1.x SDK line the server was written and tested against, and the official migration guide states the v1.x maintenance line keeps receiving critical bug fixes and security patches. Drop the pin once the server ships a release that declares mcp 2 support."}}, {"@type": "Question", "name": "My traceback names a different symbol — Content, FastMCP or streamablehttp_client. Does this page apply?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, most likely: those are other renames from the same mcp Python SDK 2.0 release, listed side by side with McpError in the official v1-to-v2 migration guide (FastMCP became MCPServer, several mcp.types names were removed, streamablehttp_client was renamed). The same launch-time pin, mcp<2, gets a pre-2.0 server running again; porting means applying the rename for the symbol your traceback names."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="../../all-guides.html">All Guides</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=second_wave_mcperror_import&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <span>ImportError: McpError (Python mcp 2.x)</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../mcp-error-32602-invalid-params/">Error -32602 (Invalid Params)</a><a class="lang-pill" href="../claude-code-transport-type-http-server-missing/">transport vs type (Server Missing)</a><a class="lang-pill" href="../claude-code-plugin-mcp-needs-authentication-duplicate/">Needs Authentication (Duplicate)</a><a class="lang-pill" href="../codex-plugin-mcp-server-missing-unknown-extensions-field/">Codex Plugin (extensions Field)</a><a class="lang-pill active" href="../python-mcp-importerror-cannot-import-name-mcperror/">ImportError McpError (mcp 2.x)</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix a Python MCP server that won't start: <code>ImportError: cannot import name 'McpError' from 'mcp'</code></h1>
+      <p class="lead"><strong>Quick fix:</strong> the server was written against the <strong>mcp Python SDK 1.x</strong>, but a fresh install now pulls <strong>SDK 2.x</strong>, which renamed <code>McpError</code> to <code>MCPError</code> — so the process dies at import, before any handshake. Pin the old SDK for the launch: with uvx, add <code>--with 'mcp&lt;2'</code> (for example <code>uvx --with 'mcp&lt;2' --from mcp-weather-server==0.6.1 mcp_weather_server</code>); in a pip/venv install, install <code>'mcp&lt;2'</code> into the server's environment. Then restart your client. If you maintain the server, the durable fix is in step 4 below.</p>
+      <div class="meta-pills"><span class="badge">Status: Community verified · Not reproduced locally</span><span class="badge">Symptom: server exits instantly on a fresh install</span><span class="badge">Layer: Python SDK dependency resolution</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>1. What you are actually looking at</h2></div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>The crash (fresh install, SDK 2.x resolved)</h3>
+          <pre class="codebox">File ".../site-packages/mcp_weather_server/utils.py", line 7, in &lt;module&gt;
+    from mcp import McpError
+ImportError: cannot import name 'McpError' from 'mcp'
+    (.../site-packages/mcp/__init__.py).
+    Did you mean: 'MCPError'?</pre>
+          <p>The traceback is the whole story: Python's own suggestion is correct. Nothing is wrong with your client config, your API keys or the network — the server process never got far enough to speak MCP. In the client this usually surfaces as a generic "failed to start" or <a href="../mcp-error-32000-connection-closed/">connection closed</a>, because the process exited before the handshake.</p>
+        </div>
+        <div class="compare-col">
+          <h3>Why it happens</h3>
+          <pre class="codebox"># the server's pyproject.toml (reported case):
+dependencies = ["mcp[cli]&gt;=1.12.0"]   # no upper bound
+
+# SDK 2.x renamed the class:
+#   1.x:  from mcp import McpError
+#   2.x:  from mcp import MCPError</pre>
+          <p>Version 2 of the mcp Python SDK renamed <code>McpError</code> to <code>MCPError</code> (the official v1-to-v2 migration guide lists exactly this error string for exactly this rename). Any server that declares <code>mcp&gt;=1.x</code> with no ceiling silently upgrades to 2.x the next time its environment is built — a new install, a rebuilt container, a cleared uvx cache — and the old import line breaks.</p>
+        </div>
+      </div>
+      <p style="margin:12px 0 0;font-size:14.5px;color:#e2e8f0;">Why it is easy to misdiagnose: the server "worked yesterday" and the client error points at the connection, not at Python. But an import-time crash happens before the server can log anything MCP-shaped. Always run the server's command by hand in a terminal first — the traceback names the real culprit in one line.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>2. Step-by-step fix (users: get the server running again)</h2></div>
+      <ol class="steps-list">
+        <li><strong>Confirm it is this bug.</strong> Run the server's exact <code>command</code> and <code>args</code> from your client config in a terminal. If it exits immediately with <code>ImportError: cannot import name 'McpError'</code> (the path may be <code>mcp</code> or <code>mcp.shared.exceptions</code>), continue here. If it starts and waits silently, your problem is elsewhere.</li>
+        <li><strong>Pin the 1.x SDK at launch (uvx).</strong> Add <code>--with 'mcp&lt;2'</code> to the launch, keeping the server package and version unchanged: <code>uvx --with 'mcp&lt;2' --from mcp-weather-server==0.6.1 mcp_weather_server</code>. In a client config, that means <code>"command": "uvx"</code> with <code>"args": ["--with", "mcp&lt;2", "--from", "&lt;server-package&gt;", "&lt;entry-point&gt;"]</code>. In the reported case this exact form made the same server version start and answer an <code>initialize</code> request.</li>
+        <li><strong>Pin it in a pip/venv install instead.</strong> If the server is installed into a virtualenv, install the 1.x line into that same environment (<code>pip install 'mcp&lt;2'</code>) or add <code>mcp&lt;2</code> to the requirements you install from, then rebuild the environment. Pinning your shell's global Python does nothing — the pin has to land in the environment the server actually runs in.</li>
+        <li><strong>Restart the client and verify.</strong> Restart the MCP client so it relaunches the server, then check the server connects and its tools are listed. If you want independent proof, run the pinned command by hand: a healthy stdio server waits for input instead of exiting, and answers a JSON-RPC <code>initialize</code> frame with a <code>serverInfo</code> result.</li>
+        <li><strong>Know when to drop the pin.</strong> The pin is a bridge, not a destination: once the server ships a release that declares mcp 2 support (its dependency range includes 2.x deliberately, not by accident), remove the <code>--with 'mcp&lt;2'</code> override and go back to the plain launch command.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>3. Step-by-step fix (server authors: the durable repair)</h2></div>
+      <ol class="steps-list">
+        <li><strong>Cap the dependency today.</strong> Until your code is ported, declare the range you actually support — <code>mcp&lt;2</code> alongside your existing lower bound — so a fresh install stops resolving an SDK your imports cannot survive. This is the quick fix the weather-server report itself asks for.</li>
+        <li><strong>Or port the import.</strong> Change <code>from mcp import McpError</code> (or <code>from mcp.shared.exceptions import McpError</code>) to the new name, <code>MCPError</code>, which SDK 2.x exports from the top-level <code>mcp</code> package.</li>
+        <li><strong>Check the constructor while you are there.</strong> Per the official migration guide, <code>MCPError</code> in 2.x takes <code>code</code>, <code>message</code> and optional <code>data</code> directly, instead of wrapping an <code>ErrorData</code> object — code that raises the error needs that change too, not just the import line.</li>
+        <li><strong>Sweep for the sibling renames.</strong> The same 2.0 release renamed or removed other names pre-2.0 servers commonly use (<code>FastMCP</code> → <code>MCPServer</code>, several <code>mcp.types</code> names, <code>streamablehttp_client</code>). The official migration guide's table maps each first symptom to its change; work through it before declaring 2.x support.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>4. Where this error shows up in the wild</h2></div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">A real report on GitHub (isdaniel/mcp_weather_server issue #25, 2026-12-29, &quot;Does not start on a new install: mcp 2.x is not supported (needs mcp&lt;2)&quot;) documents exactly this: mcp-weather-server 0.6.1 declares <code>mcp[cli]&gt;=1.12.0</code> with no upper limit, so a new install resolved SDK 2.x and crashed on <code>from mcp import McpError</code>. The reporter verified the workaround in the same issue: launching with <code>uvx --with 'mcp&lt;2'</code> made the identical server version start and answer an <code>initialize</code> request with its normal <code>serverInfo</code> result. The same rename has also been reported breaking other pre-2.0 Python servers on fresh installs, including the reference <code>mcp-server-fetch</code>. Sources: <a href="https://github.com/isdaniel/mcp_weather_server/issues/25" target="_blank" rel="noopener">github.com/isdaniel/mcp_weather_server/issues/25</a> and the official migration guide, <a href="https://py.sdk.modelcontextprotocol.io/migration/" target="_blank" rel="noopener">py.sdk.modelcontextprotocol.io/migration</a>.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>5. Frequently Asked Questions (MCP)</h2></div>
+      <div class="faq-item"><h3>Why did my MCP server break when I changed nothing?</h3><p>Because a fresh install re-resolves dependencies. If the server's package declares <code>mcp&gt;=1.x</code> with no upper bound, the installer now picks the mcp Python SDK 2.x, which renamed <code>McpError</code> to <code>MCPError</code>. The server's old import line then fails the moment the process starts. Cached older environments keep working, which is why the same server can run on one machine and crash on a new install.</p></div>
+      <div class="faq-item"><h3>What is the difference between McpError and MCPError?</h3><p>They are the same exception class under two names. <code>McpError</code> is the name in mcp Python SDK 1.x; version 2 renamed it to <code>MCPError</code> for consistent acronym styling, and <code>MCPError</code> is exported from the top-level <code>mcp</code> package (<code>from mcp import MCPError</code>). The constructor also changed: in 2.x you pass <code>code</code>, <code>message</code> and optional <code>data</code> directly instead of wrapping an <code>ErrorData</code> object.</p></div>
+      <div class="faq-item"><h3>Is pinning mcp&lt;2 safe, or just a stopgap?</h3><p>It is the right short-term fix and the one server maintainers themselves recommend as the quick fix: it restores the exact 1.x SDK line the server was written and tested against, and the official migration guide states the v1.x maintenance line keeps receiving critical bug fixes and security patches. Drop the pin once the server ships a release that declares mcp 2 support.</p></div>
+      <div class="faq-item"><h3>My traceback names a different symbol — Content, FastMCP or streamablehttp_client. Does this page apply?</h3><p>Yes, most likely: those are other renames from the same mcp Python SDK 2.0 release, listed side by side with <code>McpError</code> in the official v1-to-v2 migration guide (<code>FastMCP</code> became <code>MCPServer</code>, several <code>mcp.types</code> names were removed, <code>streamablehttp_client</code> was renamed). The same launch-time pin, <code>mcp&lt;2</code>, gets a pre-2.0 server running again; porting means applying the rename for the symbol your traceback names.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Companion Error Pillars</h2></div>
+      <div class="link-grid">
+        <a class="guide-link" href="../mcp-error-32000-connection-closed/"><strong>Error -32000</strong> — Connection Closed<small>what the client shows when a server dies at startup</small></a>
+        <a class="guide-link" href="../spawn-npx-enoent/"><strong>spawn npx ENOENT</strong> — Command Not Found<small>the other instant-exit startup failure</small></a>
+        <a class="guide-link" href="../filesystem-mcp/"><strong>Filesystem MCP</strong> — Path &amp; ENOENT Errors<small>a Python-era reference server, configured right</small></a>
+        <a class="guide-link" href="../mcp-error-32602-invalid-params/"><strong>Error -32602</strong> — Invalid Params<small>unknown tool &amp; bad arguments</small></a>
+        <a class="guide-link" href="../../all-guides.html"><strong>All Guides</strong> — Flat directory<small>every mcp-doctor guide on one page</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../../all-guides.html">All Guides</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../mcp-error-32602-invalid-params/">Error -32602</a></span>
+    </footer>
+  </main>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>
