@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix "ModuleNotFoundError: No module named 'mcp.server.fastmcp'" — Python MCP Server Won't Start on mcp 2.x</title>
+  <meta name="description" content="A Python MCP server that worked before now exits on startup with ModuleNotFoundError: No module named 'mcp.server.fastmcp'. The mcp Python SDK 2.x renamed FastMCP to MCPServer and removed the old module, and servers with no upper bound on mcp pull 2.x on a fresh install. Pin mcp&lt;2 at launch (uvx --with 'mcp&lt;2') to start today; the durable fix is the MCPServer port or a dependency cap." />
+  <link rel="canonical" href="https://liuzhi1108-bot.github.io/mcp-doctor/guides/python-mcp-modulenotfound-mcp-server-fastmcp/" />
+  <meta property="og:title" content="Fix a Python MCP Server That Won't Start: No module named 'mcp.server.fastmcp' (mcp 2.x)" />
+  <meta property="og:description" content="Fresh install, instant crash: the mcp Python SDK 2.x removed mcp.server.fastmcp and renamed FastMCP to MCPServer. Pin mcp&lt;2 in the launch command to get the server back, or port the import if you maintain the server." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://liuzhi1108-bot.github.io/mcp-doctor/guides/python-mcp-modulenotfound-mcp-server-fastmcp/" />
+  <link rel="stylesheet" href="../../pseo-assets/pseo.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "mcp-doctor Playground", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/"}, {"@type": "ListItem", "position": 2, "name": "Fix ModuleNotFoundError No module named mcp.server.fastmcp (Python SDK 2.x)", "item": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/python-mcp-modulenotfound-mcp-server-fastmcp/"}]}, {"@type": "TechArticle", "headline": "Fix \"ModuleNotFoundError: No module named 'mcp.server.fastmcp'\" — Python MCP Server Won't Start on mcp 2.x", "description": "Version 2 of the mcp Python SDK renamed FastMCP to MCPServer and removed the mcp.server.fastmcp module. A server whose dependencies ask for mcp>=1.x with no upper bound resolves 2.x on a fresh install and crashes at import time, before any handshake. Pinning mcp<2 for the launch (for example uvx --with 'mcp<2') restores the 1.x SDK the server was written against; server authors can instead port the import to MCPServer or cap the dependency.", "url": "https://liuzhi1108-bot.github.io/mcp-doctor/guides/python-mcp-modulenotfound-mcp-server-fastmcp/", "inLanguage": "en"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why did my MCP server break when I changed nothing?", "acceptedAnswer": {"@type": "Answer", "text": "Because a fresh install re-resolves dependencies. If the server's package declares mcp>=1.x with no upper bound, the installer now picks the mcp Python SDK 2.x, which removed the mcp.server.fastmcp module when FastMCP was renamed to MCPServer. The server's old import line then fails the moment the process starts. Cached older environments keep working, which is why the same server can run on one machine and crash on a new install."}}, {"@type": "Question", "name": "What replaced mcp.server.fastmcp in mcp 2.x?", "acceptedAnswer": {"@type": "Answer", "text": "The FastMCP class was renamed to MCPServer and moved: in 2.x you import it as 'from mcp.server.mcpserver import MCPServer' (also exported from mcp.server). There is no backward-compatible FastMCP alias in the SDK itself. The official v1-to-v2 migration guide lists this exact ModuleNotFoundError as the first symptom of the rename."}}, {"@type": "Question", "name": "Is pinning mcp<2 safe, or just a stopgap?", "acceptedAnswer": {"@type": "Answer", "text": "It is the right short-term fix and the one the official migration guide itself recommends: keep a <2 upper bound until the code has migrated, and the v1.x maintenance line keeps receiving critical bug fixes and security patches. Several affected servers shipped exactly this cap as their fix. Drop the pin once the server ships a release that declares mcp 2 support."}}, {"@type": "Question", "name": "I pinned mcp<2 but uvx still crashes with the same error. Why?", "acceptedAnswer": {"@type": "Answer", "text": "Most likely a stale cached environment: uvx reuses the environment it built earlier, which still contains SDK 2.x. Clear that server's cached environment (for example 'uv cache clean <server-package>', as the duckduckgo-mcp-server release notes suggest for this exact error) and launch again so the pin is resolved fresh."}}, {"@type": "Question", "name": "How is this different from 'cannot import name McpError'?", "acceptedAnswer": {"@type": "Answer", "text": "They are two different renames from the same mcp Python SDK 2.0 release. McpError is an exception class that was renamed to MCPError, so the import of a name fails. Here the whole mcp.server.fastmcp module was removed when FastMCP became MCPServer, so Python reports the module itself as missing. The launch-time pin, mcp<2, fixes both; the porting work differs."}}]}]}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="logo" href="../../">mcp-<span>doctor</span></a>
+        <span class="badge">v0.4.0</span>
+        <span class="badge badge-privacy">100% Client-Side · Zero Secret Uploads</span>
+      </div>
+      <nav class="top-links">
+        <a class="btn btn-sm" href="../../">Full Playground</a>
+        <a class="btn btn-sm" href="../../all-guides.html">All Guides</a>
+        <a class="btn btn-sm" href="https://github.com/liuzhi1108-bot/mcp-doctor" target="_blank" rel="noopener">Free Python CLI</a>
+        <a class="btn btn-sm btn-pro" href="https://dagenuity.gumroad.com/l/jpmdx?utm_source=mcp_doctor_pilot&amp;utm_medium=organic_search&amp;utm_campaign=second_wave_fastmcp_module&amp;utm_content=topbar_pro" target="_blank" rel="noopener">Get mcp-doctor Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumbs">
+      <div><a href="../../">Playground</a> / <span>ModuleNotFoundError: mcp.server.fastmcp (Python mcp 2.x)</span></div>
+      <div class="lang-bar"><a class="lang-pill" href="../spawn-npx-enoent/">ENOENT ($PATH Trap)</a><a class="lang-pill" href="../mcp-error-32000-connection-closed/">Error -32000 (Pipe Closed)</a><a class="lang-pill" href="../mcp-error-32602-invalid-params/">Error -32602 (Invalid Params)</a><a class="lang-pill" href="../claude-code-transport-type-http-server-missing/">transport vs type (Server Missing)</a><a class="lang-pill" href="../claude-code-plugin-mcp-needs-authentication-duplicate/">Needs Authentication (Duplicate)</a><a class="lang-pill" href="../codex-plugin-mcp-server-missing-unknown-extensions-field/">Codex Plugin (extensions Field)</a><a class="lang-pill" href="../python-mcp-importerror-cannot-import-name-mcperror/">ImportError McpError (mcp 2.x)</a><a class="lang-pill active" href="../python-mcp-modulenotfound-mcp-server-fastmcp/">No module named mcp.server.fastmcp</a><a class="lang-pill" href="../windows-cmd-enoent/">Windows cmd /c &amp; Paths</a><a class="lang-pill" href="../token-budget-silent-tool-drop/">60/64/128 Limit &amp; Tokens</a></div>
+    </div>
+
+    <section class="hero">
+      <h1>Fix a Python MCP server that won't start: <code>ModuleNotFoundError: No module named 'mcp.server.fastmcp'</code></h1>
+      <p class="lead"><strong>Quick fix:</strong> the server was written against the <strong>mcp Python SDK 1.x</strong>, but a fresh install now pulls <strong>SDK 2.x</strong>, which renamed <code>FastMCP</code> to <code>MCPServer</code> and removed the <code>mcp.server.fastmcp</code> module — so the process dies at import, before any handshake. Pin the old SDK for the launch: with uvx, add <code>--with 'mcp&lt;2'</code> to the server's command; in a pip/venv install, install <code>'mcp&lt;2'</code> into the server's environment. Then restart your client. If you maintain the server, the durable fix is in step 4 below.</p>
+      <div class="meta-pills"><span class="badge">Status: Community verified · Not reproduced locally</span><span class="badge">Symptom: server exits instantly on a fresh install</span><span class="badge">Layer: Python SDK dependency resolution</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>1. What you are actually looking at</h2></div>
+      <div class="compare-grid">
+        <div class="compare-col bad">
+          <h3>The crash (fresh install, SDK 2.x resolved)</h3>
+          <pre class="codebox">from mcp.server.fastmcp import FastMCP
+ModuleNotFoundError: No module named 'mcp.server.fastmcp'</pre>
+          <p>Nothing is wrong with your client config, your API keys or the network — the server process never got far enough to speak MCP. In the client this usually surfaces as a generic "failed to start" or <a href="../mcp-error-32000-connection-closed/">connection closed (-32000)</a>, because the process exited before the handshake. One affected server (mcp-vertica) documented exactly that pairing: this traceback on the server side, <code>-32000: Connection closed</code> in Claude Code.</p>
+        </div>
+        <div class="compare-col">
+          <h3>Why it happens</h3>
+          <pre class="codebox"># the server's dependency declaration (reported cases):
+dependencies = ["mcp[cli]"]            # or mcp&gt;=1.x, no upper bound
+
+# SDK 2.x renamed the class and moved the module:
+#   1.x:  from mcp.server.fastmcp import FastMCP
+#   2.x:  from mcp.server.mcpserver import MCPServer</pre>
+          <p>Version 2 of the mcp Python SDK renamed <code>FastMCP</code> to <code>MCPServer</code> — the official v1-to-v2 migration guide lists this exact <code>ModuleNotFoundError</code> as the rename's first symptom. Any server that declares <code>mcp&gt;=1.x</code> with no ceiling silently upgrades to 2.x the next time its environment is built — a new install, a rebuilt container, a cleared uvx cache — and the old import line breaks.</p>
+        </div>
+      </div>
+      <p style="margin:12px 0 0;font-size:14.5px;color:#e2e8f0;">Why it is easy to misdiagnose: the server "worked yesterday" and the client error points at the connection, not at Python. But an import-time crash happens before the server can log anything MCP-shaped. Always run the server's command by hand in a terminal first — the traceback names the real culprit in one line.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>2. Step-by-step fix (users: get the server running again)</h2></div>
+      <ol class="steps-list">
+        <li><strong>Confirm it is this bug.</strong> Run the server's exact <code>command</code> and <code>args</code> from your client config in a terminal. If it exits immediately with <code>ModuleNotFoundError: No module named 'mcp.server.fastmcp'</code>, continue here. If it starts and waits silently, your problem is elsewhere.</li>
+        <li><strong>Pin the 1.x SDK at launch (uvx).</strong> Add <code>--with 'mcp&lt;2'</code> to the launch, keeping the server package and version unchanged — the form the mcp-vertica report confirms working is <code>uvx --with 'mcp&lt;2' --from &lt;server-package&gt; &lt;entry-point&gt;</code>. In a client config, that means <code>"command": "uvx"</code> with <code>"args": ["--with", "mcp&lt;2", "--from", "&lt;server-package&gt;", "&lt;entry-point&gt;"]</code>.</li>
+        <li><strong>Pin it in a pip/venv install instead.</strong> If the server is installed into a virtualenv, install the 1.x line into that same environment (<code>pip install 'mcp&lt;2'</code>) or add <code>mcp&lt;2</code> to the requirements you install from, then rebuild the environment. Pinning your shell's global Python does nothing — the pin has to land in the environment the server actually runs in.</li>
+        <li><strong>Still crashing after the pin? Clear the cached environment.</strong> uvx reuses the environment it built earlier, which may still contain SDK 2.x. Clear that server's cache (<code>uv cache clean &lt;server-package&gt;</code> — the step the duckduckgo-mcp-server release notes prescribe for this exact error) and launch again.</li>
+        <li><strong>Restart the client and verify.</strong> Restart the MCP client so it relaunches the server, then check the server connects and its tools are listed. If you want independent proof, run the pinned command by hand: a healthy stdio server waits for input instead of exiting, and answers a JSON-RPC <code>initialize</code> request.</li>
+        <li><strong>Know when to drop the pin.</strong> The pin is a bridge, not a destination: once the server ships a release that declares mcp 2 support (its dependency range includes 2.x deliberately, not by accident), remove the <code>--with 'mcp&lt;2'</code> override and go back to the plain launch command. Several servers have already shipped fixed releases that cap <code>mcp</code> themselves — upgrading the server package may remove the need for your pin entirely.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>3. Step-by-step fix (server authors: the durable repair)</h2></div>
+      <ol class="steps-list">
+        <li><strong>Cap the dependency today.</strong> Until your code is ported, declare the range you actually support — <code>mcp&lt;2</code> alongside your existing lower bound (for example <code>mcp[cli]&gt;=1.26.0,&lt;2</code>, the exact cap duckduckgo-mcp-server shipped for this bug) — so a fresh install stops resolving an SDK your imports cannot survive. The official migration guide gives the same advice: keep a <code>&lt;2</code> upper bound until you have migrated.</li>
+        <li><strong>Or port the import.</strong> Change <code>from mcp.server.fastmcp import FastMCP</code> to the new location and name, <code>from mcp.server.mcpserver import MCPServer</code> (also exported from <code>mcp.server</code>). There is no backward-compatible <code>FastMCP</code> alias in SDK 2.x.</li>
+        <li><strong>Check the constructor while you are there.</strong> Per the official migration guide, transport parameters such as <code>host</code> and <code>port</code> moved off the <code>MCPServer</code> constructor in 2.x — code that passes them to <code>FastMCP(...)</code> needs that change too, not just the import line.</li>
+        <li><strong>Sweep for the sibling renames.</strong> The same 2.0 release renamed or removed other names pre-2.0 servers commonly use (<code>McpError</code> → <code>MCPError</code>, several <code>mcp.types</code> names, <code>streamablehttp_client</code>). The official migration guide's table maps each first symptom to its change; work through it before declaring 2.x support.</li>
+        <li><strong>Publish a release.</strong> uvx and pip users only get a dependency cap once it is on PyPI — a fix that sits in your repository's lock file does not change what a fresh install resolves.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>4. Where this error shows up in the wild</h2></div>
+      <p style="margin:0 0 12px;font-size:14.5px;color:#e2e8f0;">This is not a one-off. mcp-vertica's issue #7 ("Unpinned <code>mcp[cli]</code> dependency breaks all installs", against SDK 2.0.0) documents the traceback, the missing upper bound, and a user workaround the reporter confirmed working. Claudlobby issue #3494 documents two shipped servers — google-analytics-mcp and mcp-search-console — both exiting with this exact <code>ModuleNotFoundError</code> on a fresh uv cache, and verifies the fix end to end: releases that bound <code>mcp</code> below 2 start cleanly and pass <code>initialize</code> and <code>tools/list</code>. The same failure and the same <code>&lt;2</code> cap appear in x402-fpl-api's 2026-12-28 changelog ("Fresh installs from PyPI failed with <code>ModuleNotFoundError: No module named 'mcp.server.fastmcp'</code>") and in duckduckgo-mcp-server's fix for its issue #60. Sources: <a href="https://github.com/nolleh/mcp-vertica/issues/7" target="_blank" rel="noopener">github.com/nolleh/mcp-vertica/issues/7</a>, <a href="https://github.com/Claudfather/Claudlobby/issues/3494" target="_blank" rel="noopener">github.com/Claudfather/Claudlobby/issues/3494</a> and the official migration guide, <a href="https://py.sdk.modelcontextprotocol.io/migration/" target="_blank" rel="noopener">py.sdk.modelcontextprotocol.io/migration</a>.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>5. Frequently Asked Questions (MCP)</h2></div>
+      <div class="faq-item"><h3>Why did my MCP server break when I changed nothing?</h3><p>Because a fresh install re-resolves dependencies. If the server's package declares <code>mcp&gt;=1.x</code> with no upper bound, the installer now picks the mcp Python SDK 2.x, which removed the <code>mcp.server.fastmcp</code> module when <code>FastMCP</code> was renamed to <code>MCPServer</code>. The server's old import line then fails the moment the process starts. Cached older environments keep working, which is why the same server can run on one machine and crash on a new install.</p></div>
+      <div class="faq-item"><h3>What replaced mcp.server.fastmcp in mcp 2.x?</h3><p>The <code>FastMCP</code> class was renamed to <code>MCPServer</code> and moved: in 2.x you import it as <code>from mcp.server.mcpserver import MCPServer</code> (also exported from <code>mcp.server</code>). There is no backward-compatible <code>FastMCP</code> alias in the SDK itself. The official v1-to-v2 migration guide lists this exact <code>ModuleNotFoundError</code> as the first symptom of the rename.</p></div>
+      <div class="faq-item"><h3>Is pinning mcp&lt;2 safe, or just a stopgap?</h3><p>It is the right short-term fix and the one the official migration guide itself recommends: keep a <code>&lt;2</code> upper bound until the code has migrated, and the v1.x maintenance line keeps receiving critical bug fixes and security patches. Several affected servers shipped exactly this cap as their fix. Drop the pin once the server ships a release that declares mcp 2 support.</p></div>
+      <div class="faq-item"><h3>I pinned mcp&lt;2 but uvx still crashes with the same error. Why?</h3><p>Most likely a stale cached environment: uvx reuses the environment it built earlier, which still contains SDK 2.x. Clear that server's cached environment (for example <code>uv cache clean &lt;server-package&gt;</code>, as the duckduckgo-mcp-server release notes suggest for this exact error) and launch again so the pin is resolved fresh.</p></div>
+      <div class="faq-item"><h3>How is this different from "cannot import name 'McpError'"?</h3><p>They are two different renames from the same mcp Python SDK 2.0 release. <code>McpError</code> is an exception class that was renamed to <code>MCPError</code>, so the import of a name fails — see the <a href="../python-mcp-importerror-cannot-import-name-mcperror/">McpError guide</a>. Here the whole <code>mcp.server.fastmcp</code> module was removed when <code>FastMCP</code> became <code>MCPServer</code>, so Python reports the module itself as missing. The launch-time pin, <code>mcp&lt;2</code>, fixes both; the porting work differs.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Companion Error Pillars</h2></div>
+      <div class="link-grid">
+        <a class="guide-link" href="../python-mcp-importerror-cannot-import-name-mcperror/"><strong>ImportError: McpError</strong> — The Other mcp 2.x Rename<small>the sibling startup crash from the same SDK release</small></a>
+        <a class="guide-link" href="../mcp-error-32000-connection-closed/"><strong>Error -32000</strong> — Connection Closed<small>what the client shows when a server dies at startup</small></a>
+        <a class="guide-link" href="../spawn-npx-enoent/"><strong>spawn npx ENOENT</strong> — Command Not Found<small>the other instant-exit startup failure</small></a>
+        <a class="guide-link" href="../filesystem-mcp/"><strong>Filesystem MCP</strong> — Path &amp; ENOENT Errors<small>a reference server, configured right</small></a>
+        <a class="guide-link" href="../../all-guides.html"><strong>All Guides</strong> — Flat directory<small>every mcp-doctor guide on one page</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>mcp-doctor v0.4.0 · 100% Client-Side MCP Config Diagnostics</span>
+      <span><a href="../../">Playground</a> · <a href="../../all-guides.html">All Guides</a> · <a href="../mcp-error-32000-connection-closed/">Error -32000</a> · <a href="../python-mcp-importerror-cannot-import-name-mcperror/">ImportError McpError</a></span>
+    </footer>
+  </main>
+  <script src="../../pseo-assets/checker.js"></script>
+  <script src="../../pseo-assets/widget.js"></script>
+</body>
+</html>
